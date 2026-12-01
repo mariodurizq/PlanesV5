@@ -4485,16 +4485,16 @@ PD_CATS.forEach(c=>{ (PD_MORE_KW[c.id]||[]).forEach(k=>{ if(!c.kw.includes(k)) c
 const PD_DISH = {
   cafe:['churros','gofre','helado','heladeria','crepe','tortitas','pancake','tarta de queso','cheesecake','cafe de especialidad','croissant','matcha','bubble tea','reposteria'],
   ocio:['museo','exposicion','teatro','musical','concierto','monologo','comedia','minigolf','padel','escalada','rocodromo','spa','masaje','banos arabes','hammam','ping pong','dardos','videojuegos','realidad virtual','arcade','juegos de mesa','clase de cocina','flamenco','tablao','jazz','escape','karaoke','bolos','cine','karting'],
-  tapas:['croqueta','bravas','calamares','pintxo','montadito','vermouth','vermut','vinoteca'],
+  tapas:['tapas','tapeo','raciones','croqueta','bravas','calamares','pintxo','montadito','vermouth','vermut','vinoteca'],
   esp:['ostra','marisqueria','marisco','pulpo','paella','arroz','arroceria','cocido','callos','gallego','asturiano','vasco','andaluz','cordero','cochinillo','tortilla','huevos rotos','jamon','casa de comidas','menu del dia'],
-  asia:['dim sum','dumpling','gyoza','wok','bao','udon','katsu','poke','curry','pad thai','pho','kimchi','bibimbap','yakitori','omakase','nikkei','ramen'],
+  asia:['sushi','dim sum','dumpling','gyoza','wok','bao','udon','katsu','poke','curry','pad thai','pho','kimchi','bibimbap','yakitori','omakase','nikkei','ramen'],
   mundo:['ceviche','arepa','empanada','kebab','shawarma','falafel','hummus','cuscus','tajine','moussaka','pupusa','tequeno','feijoada','fondue','raclette','sin gluten','celiaco'],
   carne:['chuleton','wagyu','costillas','barbacoa','bbq'],
   ita:['lasagna','carbonara','burrata','tiramisu','focaccia','calzone'],
   cock:['gintonic','tequila','pisco','sake','champagne','wine bar']
 };
 // raíz de búsqueda (para encontrar "marisquería" con "marisco", "ostras" con "ostra"...)
-const PD_DISH_STEM = {marisqueria:'marisc',marisco:'marisc',arroceria:'arroc',heladeria:'helad',helado:'helad',celiaco:'gluten','sin gluten':'gluten',costillas:'costill',barbacoa:'barbac',bbq:'barbac',croqueta:'croquet',tablao:'flamenco',museo:'muse',rocodromo:'escalad',escalada:'escalad',dumpling:'dumpl',gyoza:'gyoz',empanada:'empanad',vermut:'vermu',vermouth:'vermu'};
+const PD_DISH_STEM = {tapeo:'tapa',tapas:'tapa',raciones:'racion',marisqueria:'marisc',marisco:'marisc',arroceria:'arroc',heladeria:'helad',helado:'helad',celiaco:'gluten','sin gluten':'gluten',costillas:'costill',barbacoa:'barbac',bbq:'barbac',croqueta:'croquet',tablao:'flamenco',museo:'muse',rocodromo:'escalad',escalada:'escalad',dumpling:'dumpl',gyoza:'gyoz',empanada:'empanad',vermut:'vermu',vermouth:'vermu'};
 function pdDishStem(w){ return PD_DISH_STEM[w] || (w.length>6 ? w.slice(0,w.length-2) : w); }
 // matices dentro de una categoría (se buscan en el tipo/nombre del sitio)
 const PD_SUBS = [
@@ -5180,7 +5180,7 @@ function pdExcluido(d, p){
   const hay = pdNorm([d.n, d.cd, d.cm, d.osmCuisine].join(' '));
   return p.excl.some(w=>(PD_EXCL_SIN[w] || [w.length>5 ? w.slice(0,-2) : w]).some(r=>hay.includes(r)));
 }
-function pdPrice(d){ const m=String(d.p||'').match(/\d+/); return m?parseInt(m[0]):null; }
+function pdPrice(d){ const m=String(d.p||'').match(/\d+/g); if(!m) return null; const a=parseInt(m[0]), b=m[1]?parseInt(m[1]):a; return Math.round((a+b)/2); } // precio medio por persona
 function pdCoord(d){
   if(d.lat!=null && d.lon!=null) return [d.lat,d.lon];
   if(!d.z) return null;
@@ -5199,8 +5199,8 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
     return Object.assign({}, partes[0], {items, notes:[].concat(...partes.map(x=>x.notes||[]))});
   }
   const notes = [];
-  const base = DATA.filter(d=>!used.has(d.n) && d.e!=='Cerrado temporalmente' && d.e!=='Cerrado definitivamente' && !pdExcluido(d,p)).map(d=>Object.assign({src:'lista'}, d));
-  const sugs = SUGGERIDOS.filter(d=>!used.has(d.n) && !pdExcluido(d,p)).map(d=>Object.assign({src:'sug', v:null, nr:null}, d));
+  const base = DATA.filter(d=>!used.has(d.n) && d.e!=='Cerrado temporalmente' && d.e!=='Cerrado definitivamente' && !pdExcluido(d,p) && !(p.indoor && rentaOutdoor(d))).map(d=>Object.assign({src:'lista'}, d));
+  const sugs = SUGGERIDOS.filter(d=>!used.has(d.n) && !pdExcluido(d,p) && !(p.indoor && rentaOutdoor(d))).map(d=>Object.assign({src:'sug', v:null, nr:null}, d));
   // Ocio en planes de día, con niños o con lluvia: también los museos del mapa
   if(want.id==='ocio' && (p.dayPlan || p.kids || p.indoor || p.tourist) && window.RentaMuseos){
     RentaMuseos.list.forEach(m=>{ if(!used.has(m.n) && !base.some(b=>b.n===m.n)) sugs.push({src:'museo', n:m.n, cm:want.cm, cd:'Museo', z:'', lat:m.la, lon:m.lo, locationVerified:true, oh:m.h||'', addr:m.a||'', web:m.w||'', v:4.4}); });
@@ -5210,7 +5210,9 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
   const subFilter = (d)=>{
     if(!mySubs.length) return true;
     const hay = pdNorm((d.cd||'')+' '+d.n+' '+(d.info||'')+' '+(d.osmCuisine||'')+' '+(d.no||'')+' '+(d.cm||''));
-    return mySubs.some(x=>x.f.some(f=>hay.includes(f)));
+    // Si pidió un plato concreto (sushi, ramen, tapas…), manda el plato antes que la cocina genérica
+    const dishSubs = mySubs.filter(x=>x.dish), use = dishSubs.length ? dishSubs : mySubs;
+    return use.some(x=>x.f.some(f=>hay.includes(f)));
   };
   const inRadius = (d, k) => {
     if(d.locationVerified && Number.isFinite(d.lat)) return haversine(p.place.lat,p.place.lon,d.lat,d.lon) <= p.place.r*k;
@@ -5219,7 +5221,7 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
   };
   const zoneFilter = d => p.place ? inRadius(d,1) : (!p.zones.length || p.zones.some(z=>pdNorm(d.z).includes(z)));
   const m30Filter = d => !p.m30 || M30_ZONES.has(d.z);
-  const priceFilter = d => { const pr=pdPrice(d); if(pr==null||!p.price) return true; if(p.maxEuro) return pr < p.maxEuro; return p.price==='low' ? pr<=25 : pr>=30; };
+  const priceFilter = d => { const pr=pdPrice(d); if(pr==null||!p.price) return true; if(p.maxEuro) return pr < p.maxEuro; return p.price==='low' ? pr<=20 : pr>=30; };
 
   const steps = p.place ? [
     {name:null, fn:d=>inCat(d)&&subFilter(d)&&inRadius(d,1)&&priceFilter(d)},
@@ -5471,7 +5473,9 @@ function pdDrawPlanMap(stops){
   const el = document.getElementById('pdPlanMap');
   if(!el || typeof L==='undefined') { if(el) el.remove(); return; }
   try{ if(pdPlanMapObj){ pdPlanMapObj.remove(); pdPlanMapObj=null; } }catch(e){}
-  const map = L.map(el, {zoomControl:true, scrollWheelZoom:false, dragging:true, tap:true, attributionControl:true});
+  try{ if(window._pdPlanMap){ window._pdPlanMap.remove(); window._pdPlanMap=null; } }catch(e){}
+  if(el._leaflet_id){ el._leaflet_id = null; el.innerHTML = ''; }
+  const map = L.map(el, {zoomControl:true, scrollWheelZoom:false, dragging:true, tap:true, attributionControl:true}); window._pdPlanMap = map;
   pdPlanMapObj = map;
   const dark = document.documentElement.getAttribute('data-theme')==='dark';
   const tl = L.tileLayer(radarCartoTilesUrl(dark?'dark_all':'light_all'),{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
@@ -5515,7 +5519,7 @@ function pdDrawPlanMap(stops){
     if(lg.mode==='car'){ const mid = r.line[Math.floor(r.line.length/2)]; L.marker(mid,{icon:L.divIcon({className:'pm-icon pm-car', html:`<span>🚗 ${r.typical} min</span>`, iconSize:null}), interactive:false}).addTo(map); }
   });
   if(bounds.length===1) map.setView(bounds[0], 15); else if(bounds.length) map.fitBounds(bounds,{padding:[28,28], maxZoom:16});
-  setTimeout(()=>map.invalidateSize(), 200);
+  setTimeout(()=>{ try{ if(el.isConnected && window._pdPlanMap===map) map.invalidateSize(); }catch(e){} }, 200);
 }
 function pdPaseoCard(s, when){
   const list = (s.route||[]).map(x=>`<li><b>${pdEsc(x.n)}</b>${x.b?` <span style="opacity:.75">· ${pdEsc(x.b)}</span>`:''}</li>`).join('');
@@ -5540,7 +5544,7 @@ function pdPlaceToItem(pl, cm, city){
 async function pdLive(want, p, cityName, limit){
   const timeout = new Promise(res=>setTimeout(()=>res({items:[], error:'el mapa abierto tarda demasiado; te enseño lo que ya tengo'}), 9000));
   const r = await Promise.race([pdLiveCore(want, p, cityName, limit), timeout]);
-  if(r && Array.isArray(r.items)) r.items = r.items.filter(d=>!pdExcluido(d,p));
+  if(r && Array.isArray(r.items)) r.items = r.items.filter(d=>!pdExcluido(d,p) && !(p.indoor && rentaOutdoor(d)));
   return r;
 }
 async function pdLiveCore(want, p, cityName, limit){
@@ -6061,6 +6065,22 @@ async function pdRun(shuffle){
     p.modeHint = 'plan';
     p._evHtml = ev.html;
   }
+  // Expresiones de plan sin tipo de sitio: "tardeo", "sábado noche", "salir", "finde"…
+  if(p.wants.length===0){
+    const tq = pdNorm(raw);
+    const nombrado = DATA.some(d=>d.n.length>=4 && tq.includes(pdNorm(d.n)));
+    if(!nombrado && /\btardeo\b/.test(tq)){
+      p.wants = ['tapas','cock'].map(id=>PD_CATS.find(c=>c.id===id));
+      if(p.time==null) p.time = 17*60+30;
+      p.modeHint = 'plan';
+      p.notes.push('Tardeo: cañas y algo de picar para empezar, y luego copas.');
+    } else if(!nombrado && /\b(noche|salir|salimos|finde|fin de semana|sabado|viernes)\b/.test(tq)){
+      p.wants = ['food','cock'].map(id=>PD_CATS.find(c=>c.id===id));
+      if(p.time==null) p.time = 21*60;
+      p.modeHint = 'plan';
+      p.notes.push('No dijiste el tipo de sitio, así que te propongo cena y copas.');
+    }
+  }
   // nombre de un sitio de la lista
   if(p.wants.length===0){
     const named = DATA.concat(SUGGERIDOS).filter(d=>d.n.length>=4 && pdNorm(raw).includes(pdNorm(d.n))).slice(0,5);
@@ -6120,6 +6140,7 @@ async function pdRun(shuffle){
   }
   const mode = p.modeHint;
   uEl.innerHTML = pdUnderstoodHTML(p, mode);
+  try{ if(window._pdPlanMap){ window._pdPlanMap.remove(); window._pdPlanMap=null; } }catch(e){}
   resEl.innerHTML = `<div class="thinking"><span class="dots"><span></span><span></span><span></span></span> Pensando tu ${mode==='plan'?'plan':'lista'}…</div><div class="skel"></div><div class="skel"></div><div class="skel" style="opacity:.6"></div>`;
   document.getElementById('pideBtn').disabled = true;
   try{
@@ -8669,7 +8690,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v71';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v72';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

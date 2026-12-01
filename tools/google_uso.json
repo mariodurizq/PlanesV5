@@ -3,5 +3,11 @@
   "enterprise": 1400,
   "pro": 124,
   "nota": "Noviembre: tarifa Enterprise ya consumida por la primera revisión"
+ },
+ "2026-12": {
+  "pro": 31
+ },
+ "dias": {
+  "2026-12-01": 31
  }
 }

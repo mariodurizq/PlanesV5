@@ -5261,6 +5261,7 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
   const PD_CAT2 = {mex:/mexican/, cock:/cocteler|cocktail/, cafe:/brunch|cafeter|^caf[eé]\b|\/caf[eé]\b/, ocio:/karaoke|arcade|bar de juegos|cine reconvertido|bolera/, asia:/japones|china|asiatic|corean|thai/, ita:/italian|pizza/, burger:/hamburgues/, roof:/rooftop|azotea/, disco:/discoteca/, esp:/espanola|mediterr/};
   const inCat = d => {
     if(d.cm==='Shisha Lounge' && want.id!=='shisha') return false;
+    if(p.kids && /Cocteler|Discoteca|Shisha/.test(d.cm||'')) return false;   // con niños, nada de bares de copas
     if(/hostel/i.test(d.n||'') && want.id!=='roof') return false;
     if(want.cm==='FOOD') return FOOD_CATS.has(d.cm);
     if(d.cm===want.cm) return true;
@@ -8794,7 +8795,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v78';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v79';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

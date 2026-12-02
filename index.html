@@ -4853,9 +4853,12 @@ function pdParse(raw){
   for(const [k,l] of days){ if(new RegExp('\\b'+k+'\\b').test(textDia)){ p.dayLabel=l; break; } }
   p.morning = /\b(por la|de la|esta|toda la|a media) manana\b/.test(text);
 
-  // meal
-  if(/\b(comida|comer|almuerzo|almorzar|mediodia)\b/.test(text)) p.meal='comida';
-  if(/\b(cena|cenar|noche)\b/.test(text)) p.meal = p.meal==='comida' ? 'comida' : 'cena';
+  // meal («comida mediterránea», «comida india»… es cocina, no la hora de comer)
+  const PD_COMIDA_COCINA = /\bcomida\s+(?:de\s+)?(mediterrane\w*|espanol\w*|casera|italian\w*|japones\w*|chin\w*|indi\w*|mexican\w*|asiatic\w*|tailandes\w*|peruan\w*|vegan\w*|vegetarian\w*|grieg\w*|liban\w*|arabe|turc\w*|corean\w*|frances\w*|rapida|basura|tradicional|argentin\w*|venezolan\w*|colombian\w*|portugues\w*|gallega|asturiana|vasca|andaluz\w*|fusion|sana|healthy|internacional|marroqui|etiope|vietnamita|thai|mercado|mar|calidad)\b/g;
+  const textMeal = text.replace(PD_COMIDA_COCINA, ' ');
+  p.textMeal = textMeal;
+  if(/\b(comida|comer|almuerzo|almorzar|mediodia)\b/.test(textMeal)) p.meal='comida';
+  if(/\b(cena|cenar|noche)\b/.test(textMeal)) p.meal = p.meal==='comida' ? 'comida' : 'cena';
 
   // precio
   if(/\b(barato|barata|baratos|economic|low cost|asequible|buen precio|calidad.precio|sin gastar)/.test(text)) p.price='low';
@@ -4864,10 +4867,12 @@ function pdParse(raw){
   { const NUMS={dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,doce:12,quince:15,veinte:20,veinticinco:25,treinta:30,cuarenta:40,cincuenta:50};
     const n = x => NUMS[x]!=null ? NUMS[x] : parseInt(x);
     let m2 = text.match(/\b(?:menos de|por menos de|maximo|como mucho|no mas de|hasta|unos|sobre|de)\s+(\d{1,3}|[a-z]+)\s*(?:euros?|eur|€|pavos)\b/) || text.match(/\b(\d{1,3})\s*(?:euros?|€|pavos)\s*(?:por (?:persona|cabeza)|como mucho|max)/);
-    if(m2 && n(m2[1])>0){ p.maxEuro = n(m2[1]); p.price = p.price || 'low'; }
+    const rg = text.match(/\b(\d{1,3})\s*(?:-|a|y|o)\s*(\d{1,3})\s*(?:euros?|eur|€|pavos)\b/);
+    if(rg && +rg[2]>+rg[1]){ p.minEuro = +rg[1]; p.maxEuro = +rg[2]; if(p.maxEuro<=20) p.price = p.price || 'low'; }
+    else if(m2 && n(m2[1])>0){ p.maxEuro = n(m2[1]); if(p.maxEuro<=25) p.price = p.price || 'low'; }
     m2 = text.match(/\bsomos\s+(\d{1,2}|[a-z]+)\b/) || text.match(/\b(\d{1,2}|[a-z]+)\s+personas\b/) || text.match(/\bpara\s+(\d{1,2})\b(?!\s*(?:h|horas|min|euros|€))/) || text.match(/\bun grupo de\s+(\d{1,2}|[a-z]+)/);
     if(m2 && n(m2[1])>=2 && n(m2[1])<=60) p.group = n(m2[1]);
-    else if(/\b(grupo grande|un grupo|mucha gente|cumpleanos|cumple|despedida|cena de empresa)\b/.test(text)) p.group = p.group || 8;
+    else if(/\b(grupo grande|un grupo|mucha gente|cumpleanos|cumple|despedida|cena de empresa|comida de empresa|companeros|companeras|equipo de trabajo|afterwork|after work)\b/.test(text)) p.group = p.group || 8;
     m2 = text.match(/\b(?:tengo|tenemos|solo|durante|en|un rato de|libres?)\s+(?:unas? |un par de )?(\d|una|dos|tres|cuatro|media)\s*(horas?|h)\b/) || text.match(/\b(una hora|media hora|un par de horas|un rato)\b/);
     if(m2){ const v = m2[1]==='media hora'?0.5 : m2[1]==='una hora'?1 : m2[1]==='un par de horas'?2 : m2[1]==='un rato'?1.5 : m2[1]==='media'?0.5 : m2[1]==='una'?1 : n(m2[1]); if(v>0 && v<=8) p.timeBudget = Math.round(v*60); }
   }
@@ -4976,7 +4981,7 @@ function pdParse(raw){
         p.wants.forEach(w=>{ if(w._or){ w._or.forEach(o=>{ delete o._merged; delete o._or; }); w.label = [w].concat(w._or).map(x=>x.label).join(' o '); if(w._or.some(o=>o.meal)) w.meal = w.meal || true; } });
       }
     }
-    const lunchM = text.match(/\b(comer|comida|almorzar|almuerzo)\b/), dinnerM = text.match(/\b(cenar|cena)\b/);
+    const lunchM = (p.textMeal||text).match(/\b(comer|comida|almorzar|almuerzo)\b/), dinnerM = (p.textMeal||text).match(/\b(cenar|cena)\b/);
     const meals = p.wants.filter(w=>w.meal);
     if(lunchM && dinnerM && meals.length===1){
       const lunchFirst = lunchM.index < dinnerM.index;
@@ -5098,7 +5103,7 @@ function pdParse(raw){
       p.timeBudgetEnd = true;
     }
     if(p.group>=6) p.notes.push(`👥 Sois ${p.group}: reservad con antelación, sobre todo viernes y sábado.`);
-    if(p.maxEuro) p.notes.push(`💶 Busco sitios de hasta unos ${p.maxEuro} € por persona (según el precio orientativo de tu lista).`);
+    if(p.maxEuro) p.notes.push(`💶 Busco sitios de ${p.minEuro?p.minEuro+' a '+p.maxEuro:'hasta unos '+p.maxEuro} € por persona (según el precio orientativo de tu lista).`);
     if(p.excl.length) p.notes.push(`🚫 Sin: ${p.excl.join(', ')}.`);
   }
 
@@ -5123,7 +5128,8 @@ function pdParse(raw){
 
   // modo
   const planWords = /\b(plan|planazo|itinerario|ruta|agenda|programa|organiza|organizame|monta|montame|prepara|preparame|tarde|noche completa|luego|despues|y luego|y despues|para acabar|despues de|empezar|terminar)\b/.test(text);
-  const listWords = /\b(opcion|opciones|alternativa|alternativas|lista|listado|ideas|sugerencia|sugerencias|recomienda|recomiendame|recomendaciones|dame|top)\b/.test(text);
+  const listWords = /\b(opcion|opciones|alternativa|alternativas|lista|listado|ideas|sugerencia|sugerencias|recomienda|recomiendame|recomendaciones|recomendacion|dame|top|dime|un sitio|algun sitio|sitios|lugares|un restaurante|restaurantes|donde)\b/.test(text);
+  const seqWords = /\b(plan|planazo|itinerario|ruta|luego|despues|y luego|y despues|para acabar|para terminar|primero|antes de|organiza|organizame|monta|montame)\b/.test(text);
   // Solo opciones («italiano o sushi»): lista con un apartado para cada una
   if(p.wants.length===1 && p.wants[0]._or && !p.dayPlan){
     const w0 = p.wants[0], meal = w0._meal;
@@ -5142,6 +5148,7 @@ function pdParse(raw){
   if((p.walk || p.twoMeals || p.multiPlace || p.twoDrinks || p.fixedNames) && p.wants.length>=2 && !p.qty && !p.orList) p.modeHint='plan';
   if((p.fixedNames || (p.namedQueries&&p.namedQueries.length)) && !p.qty) p.modeHint='plan';   // un sitio concreto: se enseña ese sitio (y lo demás alrededor)
   if(p.maxWalk && !p.place && !p.zones.length && !p.near && p.modeHint==='lista') p.near = true;
+  if(listWords && !seqWords && !p.kids && !p.fixedNames){ p.modeHint='lista'; p.dayPlan=false; }
   if(p.openNow && p.time==null && p.modeHint==='plan'){ const n=new Date(); p.time = Math.ceil((n.getHours()*60+n.getMinutes())/15)*15; }   // "a menos de 300 m" sin sitio = cerca de mí
 
   // plan sin categorías: cena + copas por defecto
@@ -5181,8 +5188,9 @@ function pdExcluido(d, p){
   return p.excl.some(w=>(PD_EXCL_SIN[w] || [w.length>5 ? w.slice(0,-2) : w]).some(r=>hay.includes(r)));
 }
 function pdPriceOk(d,p){ // tope suave de precio: nunca se cuela un sitio claramente caro si pediste barato
-  const pr=pdPrice(d); if(pr==null||!p||!p.price) return true;
-  if(p.maxEuro) return pr<=p.maxEuro*1.25;
+  const pr=pdPrice(d); if(pr==null||!p) return true;
+  if(p.maxEuro) return pr<=p.maxEuro*1.15 && (!p.minEuro || pr>=p.minEuro*0.6);
+  if(!p.price) return true;
   return p.price==='low' ? pr<=25 : pr>=25;
 }
 function pdDishOk(d,p,want){ // si pediste un plato o actividad concreta (churros, karaoke, sushi…), el sitio tiene que tenerlo
@@ -5240,7 +5248,7 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
   };
   const zoneFilter = d => p.place ? inRadius(d,1) : (!p.zones.length || p.zones.some(z=>pdNorm(d.z).includes(z)));
   const m30Filter = d => !p.m30 || M30_ZONES.has(d.z);
-  const priceFilter = d => { const pr=pdPrice(d); if(pr==null||!p.price) return true; if(p.maxEuro) return pr < p.maxEuro; return p.price==='low' ? pr<=20 : pr>=30; };
+  const priceFilter = d => { const pr=pdPrice(d); if(pr==null) return true; if(p.maxEuro) return pr <= p.maxEuro && (!p.minEuro || pr>=p.minEuro*0.6); if(!p.price) return true; return p.price==='low' ? pr<=20 : pr>=30; };
 
   const steps = p.place ? [
     {name:null, fn:d=>inCat(d)&&subFilter(d)&&inRadius(d,1)&&priceFilter(d)},
@@ -5954,7 +5962,7 @@ function pdUnderstoodHTML(p, mode){
   if(p.dog) chips.push('🐶 Con perro');
   if(p.indoor) chips.push('☔ Bajo techo');
   if(p.group) chips.push('👥 '+p.group+' personas');
-  if(p.maxEuro) chips.push('💶 Hasta '+p.maxEuro+' €');
+  if(p.maxEuro) chips.push(p.minEuro ? '💶 '+p.minEuro+'–'+p.maxEuro+' €' : '💶 Hasta '+p.maxEuro+' €');
   if(p.timeBudget) chips.push('⏱️ '+(p.timeBudget>=60?(p.timeBudget/60+' h').replace('.',','):p.timeBudget+' min'));
   (p.excl||[]).forEach(w=>chips.push('🚫 '+w));
   return `<div class="understood">${chips.map(c=>`<span class="u">${pdEsc(c)}</span>`).join('')}</div>`;
@@ -8716,7 +8724,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v73';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v74';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

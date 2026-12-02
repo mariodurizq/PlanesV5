@@ -5323,9 +5323,9 @@ function pdCard(d, opt){
   const price = d.p ? ` · ${pdEsc(d.p)}€` : (d.priceLevel? ' · '+d.priceLevel : '');
   const meta = [d.cd||d.cm, d.z||d.addr].filter(Boolean).map(pdEsc).join(' · ');
   const when = opt.when ? `<div class="when">${opt.when}</div>` : '';
-  const body = `<div class="venue expanded" style="cursor:default;">
+  const body = `<div class="venue expanded" style="cursor:default;"${opt.num?` data-pdnum="${opt.num}"`:''}>
     <div class="row1"><div>
-      <h3>${pdEsc(d.n)}${badge}</h3>
+      <h3>${opt.num?`<span class="pd-num">${opt.num}</span>`:''}${pdEsc(d.n)}${badge}</h3>
       <div class="meta"><span class="tagpill">${CAT_ICONS[d.cm]||'📍'} ${pdEsc(rentaCatTexto(d))}</span><span>${pdEsc(d.z||d.addr||'')}${dist}${price}</span></div>
     </div>
     ${rentaSelloBox(d)}</div>
@@ -5424,9 +5424,11 @@ async function pdSwap(btn){
       if(pool.length<1){ const r = await pdLive(sec.want, pdRun._p, pdRun._p.city, 12); pool = (r.items||[]).filter(x=>!used.has(x.n)); }
       const pick = pool[Math.floor(Math.random()*Math.min(3,pool.length))];
       if(!pick) return toast('No hay más');
+      const num = sec.items[ii] && sec.items[ii]._num; pick._num = num;
       sec.items[ii] = pick;
-      const card = btn.closest('.venue'); if(card) card.outerHTML = pdCard(pick, {swap:'L:'+a+':'+ii});
+      const card = btn.closest('.venue'); if(card) card.outerHTML = pdCard(pick, {swap:'L:'+a+':'+ii, num});
       pdRun._items = pdRun._sections.flatMap(x=>x.items);
+      if(document.getElementById('pdListMap')) pdDrawListMap(pdRun._sections);
     }
   }catch(e){ console.warn(e); toast('Error'); }
 }
@@ -5503,7 +5505,7 @@ function pdDrawPlanMap(stops){
   try{ if(pdPlanMapObj){ pdPlanMapObj.remove(); pdPlanMapObj=null; } }catch(e){}
   try{ if(window._pdPlanMap){ window._pdPlanMap.remove(); window._pdPlanMap=null; } }catch(e){}
   if(el._leaflet_id){ el._leaflet_id = null; el.innerHTML = ''; }
-  const map = L.map(el, {zoomControl:true, scrollWheelZoom:false, dragging:true, tap:true, attributionControl:true}); window._pdPlanMap = map;
+  const map = L.map(el, {zoomControl:true, scrollWheelZoom:true, wheelPxPerZoomLevel:90, dragging:true, tap:true, attributionControl:true}); window._pdPlanMap = map;
   pdPlanMapObj = map;
   const dark = document.documentElement.getAttribute('data-theme')==='dark';
   const tl = L.tileLayer(radarCartoTilesUrl(dark?'dark_all':'light_all'),{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
@@ -5547,6 +5549,28 @@ function pdDrawPlanMap(stops){
     if(lg.mode==='car'){ const mid = r.line[Math.floor(r.line.length/2)]; L.marker(mid,{icon:L.divIcon({className:'pm-icon pm-car', html:`<span>🚗 ${r.typical} min</span>`, iconSize:null}), interactive:false}).addTo(map); }
   });
   if(bounds.length===1) map.setView(bounds[0], 15); else if(bounds.length) map.fitBounds(bounds,{padding:[28,28], maxZoom:16});
+  setTimeout(()=>{ try{ if(el.isConnected && window._pdPlanMap===map) map.invalidateSize(); }catch(e){} }, 200);
+}
+function pdDrawListMap(sections){
+  const el = document.getElementById('pdListMap');
+  if(!el || typeof L==='undefined'){ if(el) el.remove(); return; }
+  try{ if(window._pdPlanMap){ window._pdPlanMap.remove(); window._pdPlanMap=null; } }catch(e){}
+  if(el._leaflet_id){ el._leaflet_id = null; el.innerHTML = ''; }
+  const map = L.map(el, {zoomControl:true, scrollWheelZoom:true, wheelPxPerZoomLevel:90, dragging:true, tap:true, attributionControl:true}); window._pdPlanMap = map;
+  const dark = document.documentElement.getAttribute('data-theme')==='dark';
+  const tl = L.tileLayer(radarCartoTilesUrl(dark?'dark_all':'light_all'),{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+  let errs=0; tl.on('tileerror',()=>{ if(++errs===4) tl.setUrl(radarCartoTilesUrl('voyager')); });
+  const COLS = ['var(--accent)','#4aa3e8','#7bd389','#e8a24a'];
+  const bounds = [];
+  sections.forEach((sec,si)=>sec.items.forEach(d=>{
+    if(!planHasCoords(d) || !d._num) return;
+    const ll=[d.lat,d.lon]; bounds.push(ll);
+    L.marker(ll,{icon:L.divIcon({className:'pm-icon pm-stopmk', html:`<b style="background:${COLS[si%COLS.length]}">${d._num}</b>`, iconSize:null})}).addTo(map)
+      .bindPopup(`<b>${d._num}. ${pdEsc(d.n)}</b><br>${pdEsc(rentaCatTexto(d))}${d.p?' · '+pdEsc(d.p)+' €':''}${d._d!=null?' · '+d._d.toFixed(1)+' km':''}`)
+      .on('click',()=>{ const c=document.querySelector(`#pideResults [data-pdnum="${d._num}"]`); if(c){ c.classList.add('pd-flash'); setTimeout(()=>c.classList.remove('pd-flash'),1600); } });
+  }));
+  if(!bounds.length){ el.remove(); return; }
+  if(bounds.length===1) map.setView(bounds[0], 15); else map.fitBounds(bounds,{padding:[28,28], maxZoom:16});
   setTimeout(()=>{ try{ if(el.isConnected && window._pdPlanMap===map) map.invalidateSize(); }catch(e){} }, 200);
 }
 function pdPaseoCard(s, when){
@@ -6185,10 +6209,17 @@ async function pdRun(shuffle){
       const out = await pdBuildList(p, shuffle);
       notes.push(...out.notes);
       pdRun._sections = out.sections; pdRun._p = p; pdRun._rej = new Set();
+      let num = 0;
+      out.sections.forEach(s=>s.items.forEach(d=>{ d._num = ++num; }));
+      if(out.sections.some(s=>s.items.some(d=>planHasCoords(d)))){
+        const multi = out.sections.length>1;
+        html += `<div id="pdListMap" class="pdPlanMap" aria-label="Mapa de las opciones"></div>`
+          + (multi ? `<div class="pdPlanLegend">${out.sections.map((s,si)=>`<span><i class="pm-stop" style="background:${['var(--accent)','#4aa3e8','#7bd389','#e8a24a'][si%4]}"></i> ${pdEsc(s.want.label)}</span>`).join('')}</div>` : '');
+      }
       out.sections.forEach((s,si)=>{
         if(out.sections.length>1 || p.wants.length>1) html += `<div class="secTitle">${s.want.label}</div>`;
 
-        html += s.items.length ? s.items.map((d,ii)=>pdCard(d,{swap:'L:'+si+':'+ii})).join('') : `<div class="emptystate">Nada con esos filtros 😕</div>`;
+        html += s.items.length ? s.items.map((d,ii)=>pdCard(d,{swap:'L:'+si+':'+ii, num:d._num})).join('') : `<div class="emptystate">Nada con esos filtros 😕</div>`;
       });
       pdRun._items = out.sections.flatMap(s=>s.items);
       if(out.sections.some(s=>s.items.length)) html += `<div class="actionsRow"><button class="ghostBtn" id="pideShuffle">🎲 Otras opciones</button><button class="ghostBtn" data-share-query>🔗 Compartir</button><button class="ghostBtn" data-group-vote>👥 Votar en grupo</button></div>`;
@@ -6212,6 +6243,7 @@ async function pdRun(shuffle){
     const retoques = `<div class="pd-retoques"><button type="button" class="chip" data-retoque="barato">💸 Más barato</button><button type="button" class="chip" data-retoque="cerca">📍 Más cerca</button><button type="button" class="chip" data-retoque="otra">🎲 Otra idea</button></div>`;
     resEl.innerHTML = uniq.map(n=>`<div class="pideNote">ℹ️ ${pdEsc(n)}</div>`).join('') + (p._evHtml||'') + retoques + html;
     if(document.getElementById('pdPlanMap') && pdRun._mapStops) setTimeout(()=>pdDrawPlanMap(pdRun._mapStops), 30);
+    if(document.getElementById('pdListMap') && pdRun._sections) setTimeout(()=>pdDrawListMap(pdRun._sections), 30);
     pdUpdateLegs();
     const sh = document.getElementById('pideShuffle'); if(sh) sh.onclick = ()=>pdRun(true);
     // Después, sin bloquear: sitios nuevos que no tienes guardados
@@ -8255,6 +8287,8 @@ window.addEventListener('load',()=>setTimeout(function enlaza(){if(typeof radarM
 #pdShareSheet .cancel{width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--line,rgba(255,255,255,.2));background:transparent;color:inherit;font:inherit;font-weight:700}
 </style>
 <style id="renta-planmap-css">
+.pd-num{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-right:8px;padding:0 6px;border-radius:999px;background:var(--accent);color:#141414;font:800 13px/1 system-ui;vertical-align:2px}
+.venue.pd-flash{outline:3px solid var(--accent);outline-offset:2px;transition:outline .2s}
 .pdPlanMap{height:280px;border-radius:16px;overflow:hidden;margin:10px 0 6px;border:1px solid var(--line,rgba(255,255,255,.12));z-index:0}
 .pdPlanLegend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--muted,#9aa);margin:0 0 12px}
 .pdPlanLegend i{display:inline-block;vertical-align:middle;margin-right:4px}
@@ -8724,7 +8758,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v74';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v75';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

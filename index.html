@@ -5763,7 +5763,8 @@ async function pdBuildListCore(p, shuffle){
           if(extra.length) out.notes.push(`En tu lista ${items.length? 'solo había '+items.length : 'no había ninguno'} de «${dishSub.label}»; añadí sitios reales del mapa que lo tienen.`);
           items = items.concat(extra).slice(0,qty);
           if(!items.length){
-            items = pdShuffleTop(pdSort(f.items, p), qty, shuffle);
+            const sinPlato = pdFilter(w, Object.assign({}, p, {subs:p.subs.filter(x=>x!==dishSub)}), new Set(), 9999, false).items;
+            items = pdShuffleTop(pdSort(f.items.length ? f.items : sinPlato, p), qty, shuffle);
             out.notes.push(`No encontré sitios concretos de «${dishSub.label}»${r.error?' (el mapa no respondió)':''}; te dejo lo más parecido de "${w.label}".`);
           }
         }
@@ -8793,7 +8794,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v77';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v78';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

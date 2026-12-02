@@ -3840,6 +3840,21 @@ document.getElementById('eventsBtn').onclick = ()=>{
 
 // ---------- Autoplan ----------
 // Distritos que quedan aprox. dentro/rozando la M-30 (aproximación práctica, no oficial)
+// Trazado aproximado de la M-30 (lat, lon) para saber si un sitio está dentro aunque no tenga distrito
+const M30_POLY = [[40.4785,-3.7150],[40.4800,-3.6950],[40.4760,-3.6760],[40.4630,-3.6650],[40.4400,-3.6620],[40.4200,-3.6640],[40.4020,-3.6680],[40.3920,-3.6800],[40.3880,-3.6950],[40.3900,-3.7100],[40.3960,-3.7230],[40.4100,-3.7250],[40.4250,-3.7260],[40.4400,-3.7250],[40.4560,-3.7200],[40.4700,-3.7180]];
+function rentaDentroM30(d){
+  const la=Number(d.lat), lo=Number(d.lon);
+  if(Number.isFinite(la) && Number.isFinite(lo) && la){ let dentro=false; for(let i=0,j=M30_POLY.length-1;i<M30_POLY.length;j=i++){ const [yi,xi]=M30_POLY[i],[yj,xj]=M30_POLY[j]; if(((yi>la)!==(yj>la)) && (lo < (xj-xi)*(la-yi)/(yj-yi)+xi)) dentro=!dentro; } return dentro; }
+  return M30_ZONES.has(d.z);
+}
+// Zonas grandes de la ciudad por distritos
+const PD_AREAS = {
+  norte:['Tetuán','Chamartín','Fuencarral-El Pardo','Hortaleza','Barajas'],
+  sur:['Arganzuela','Usera','Carabanchel','Villaverde','Puente de Vallecas','Villa de Vallecas','Latina'],
+  este:['Salamanca','Ciudad Lineal','San Blas-Canillejas','Moratalaz','Vicálvaro','Hortaleza','Barajas','Retiro'],
+  oeste:['Moncloa-Aravaca','Latina','Chamberí']
+};
+const MADRID_CIUDAD = new Set(["Centro","Centro (Malasaña)","Centro (La Latina)","Arganzuela","Retiro","Salamanca","Chamartín","Tetuán","Chamberí","Fuencarral-El Pardo","Moncloa-Aravaca","Latina","Carabanchel","Usera","Puente de Vallecas","Moratalaz","Ciudad Lineal","Hortaleza","Villaverde","Villa de Vallecas","Vicálvaro","San Blas-Canillejas","Barajas"]);
 const M30_ZONES = new Set(["Centro","Centro (Malasaña)","Centro (La Latina)","Arganzuela","Retiro","Salamanca","Chamartín","Tetuán","Chamberí","Moncloa-Aravaca"]);
 const PUEBLOS_CERCANOS_HINT = "Toledo, Segovia, Ávila, Guadalajara, Aranjuez, Chinchón, El Escorial...";
 
@@ -4879,7 +4894,7 @@ function pdParse(raw){
   p.kids = /\b(con (los |mis |unos |nuestros |el |la )?(ninos|nino|nina|ninas|crios|peques|hijos|hija|hijo|chavales|sobrinos|bebe|carrito)|para (los )?ninos|en familia|plan familiar|familiar|infantil)\b/.test(text);
   p.dog = /\b(perro|perra|perrete|perrito|mascota|perrita)\b/.test(text);
   p.indoor = /\b(llueve|lloviendo|lluvia|lluvioso|bajo techo|a cubierto|cubierto|interior|hace frio|con frio|que no sea al aire libre)\b/.test(text);
-  p.near = /\b(cerca de mi|cerca de aqui|cerca|a mi alrededor|por aqui|mas cercano)/.test(text);
+  p.near = /\b(cerca de mi|cerca de aqui|a mi alrededor|por aqui|mas cercano)/.test(text) || (/\bcerca\b/.test(text) && !/\bcerca (de|del) (?!mi\b|aqui\b)/.test(text));
   // distancia máxima andando: "a menos de 500 m", "como mucho 10 minutos andando", "máximo 1 km"
   { const NUM={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,doce:12,quince:15,veinte:20,veinticinco:25,treinta:30,cien:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900,mil:1000,medio:0.5};
     const m = text.match(/\b(?:menos de|maximo|max|como mucho|como maximo|no mas de|hasta|dentro de|en un radio de|radio de|a|andar|caminar)\s+(?:unos |unas )?(\d+(?:[.,]\d+)?|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|quince|veinte|veinticinco|treinta|cien|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|setecientos|ochocientos|novecientos|mil|medio)\s*(metros?|mts?|m|kilometros?|kms?|km|minutos?|mins?|min)\b(?!\s*de (coche|metro|taxi|bus))/);
@@ -4960,6 +4975,23 @@ function pdParse(raw){
     }
   }
   if(/\b(en cualquier|dentro de la m-?30)\b/.test(text)) p.m30 = /m-?30/.test(text);
+  // Perímetros: dentro/fuera de la M-30, dentro de la M-40, entre M-30 y M-40, norte/sur/este/oeste
+  if(/\b(dentro de (?:la )?m-?30|intra ?m-?30|en la almendra)\b/.test(text)) p.m30 = true;
+  if(/\b(fuera de (?:la )?m-?30|entre (?:la )?m-?30 y (?:la )?m-?40|mas alla de (?:la )?m-?30)\b/.test(text)){ p.m30 = false; p.m30out = true; }
+  if(/\b(dentro de (?:la )?m-?40|madrid capital|madrid ciudad|en la capital)\b/.test(text)) p.capital = true;
+  { const ar = text.match(/\b(?:zona |al |en el |por el |del )?(norte|sur|este|oeste)\b(?= de madrid|\b)/);
+    if(ar && /\b(norte|sur|este|oeste)\b/.test(text) && /(zona|al|en el|por el|del) (norte|sur|este|oeste)|(norte|sur|este|oeste) de madrid/.test(text)){
+      p.area = ar[1]; const ds = PD_AREAS[ar[1]];
+      if(!p.place || /^(centro|el centro|centro de madrid|el centro de madrid|madrid)$/.test(pdNorm(p.place.n))){ p.place = null; p.placeGuess = null; p._perimetro = true; p.zones = ds.map(pdNorm); p.zoneLabels = ['zona '+ar[1]+' ('+ds.slice(0,3).join(', ')+'…)']; }
+    } }
+  // «el centro de Madrid» junto a un perímetro (M-30, M-40) es la ciudad céntrica, no el distrito Centro
+  if((p.m30 || p.capital || p.m30out) && !p.area){
+    const generico = z => /^(centro|el centro|centro de madrid|el centro de madrid|madrid|sol)$/.test(z);
+    if(p.zones.length && p.zones.every(generico) && !(p.place && !generico(pdNorm(p.place.n)))){
+      p.zones=[]; p.zoneLabels=[]; p.place=null; p._perimetro = true;
+      p.notes.push(p.m30 ? 'Busco en todo lo que queda dentro de la M-30, no solo en el distrito Centro.' : p.m30out ? 'Busco fuera de la M-30.' : 'Busco en todo Madrid capital.');
+    }
+  }
 
   // ── varias partes en una frase: "comer por el centro, pasear, y tomar algo antes de cenar por Goya" ──
   {
@@ -5043,7 +5075,8 @@ function pdParse(raw){
     const walkM = text.match(/\b(pasear|paseo|paseito|dar una vuelta|dar un paseo|callejear|caminar|andar un rato)\b/);
     if(walkM){ const oc=p.wants.find(w=>w.id==='ocio'); if(oc && !PD_CATS.find(c=>c.id==='ocio').kw.some(k=>k.trim()!=='pasear' && text.includes(k.trim()) && !/^pase/.test(k.trim()))) p.wants=p.wants.filter(w=>w!==oc);
       p.wants.push({id:'paseo', label:'🚶 Paseo', role:5, cm:'Paseo', dur: /tranquil|largo|toda la tarde|tarde/.test(text)?100:60, _idx: walkM.index}); p.walk = true; }
-    const allPl = pdFindAllPlaces(text);
+    const genericoPl = n => /^(centro|el centro|centro de madrid|el centro de madrid|madrid)$/.test(pdNorm(n));
+    const allPl = pdFindAllPlaces(text).filter(h=>!(p._perimetro && genericoPl(h.pl.n)));
     const distinct = [...new Set(allPl.map(h=>h.pl.n))];
     if(distinct.length>=2 || p.walk || p.twoDrinks || p.fixedNames || p.namedQueries.length){
       const cuts=[0]; const re=/,|;|\.|\by (luego|despues|mas tarde|para acabar|al final)\b|\b(para acabar|al final|y por ultimo)\b|(?:^|\s)(luego|despues)(?= (vamos|nos vamos|iremos|ir|a |al |la |el |de |tomar|cenar|comer|copas|unas|un |una ))/g; let m; while((m=re.exec(text))) cuts.push(m.index); cuts.push(text.length);
@@ -5247,7 +5280,7 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
     return p.place.aliases.some(a=>z.includes(pdNorm(a)));
   };
   const zoneFilter = d => p.place ? inRadius(d,1) : (!p.zones.length || p.zones.some(z=>pdNorm(d.z).includes(z)));
-  const m30Filter = d => !p.m30 || M30_ZONES.has(d.z);
+  const m30Filter = d => (!p.m30 || rentaDentroM30(d)) && (!p.m30out || (!rentaDentroM30(d) && MADRID_CIUDAD.has(d.z||'') )) && (!p.capital || MADRID_CIUDAD.has(d.z||'') || rentaDentroM30(d));
   const priceFilter = d => { const pr=pdPrice(d); if(pr==null) return true; if(p.maxEuro) return pr <= p.maxEuro && (!p.minEuro || pr>=p.minEuro*0.6); if(!p.price) return true; return p.price==='low' ? pr<=20 : pr>=30; };
 
   const steps = p.place ? [
@@ -5258,7 +5291,7 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
   ] : [
     {name:null, fn:d=>inCat(d)&&subFilter(d)&&zoneFilter(d)&&m30Filter(d)&&priceFilter(d)},
     {name:p.price?'el precio':null, fn:d=>inCat(d)&&subFilter(d)&&zoneFilter(d)&&m30Filter(d)},
-    {name:(p.zones.length||p.m30)?'la zona exacta':null, fn:d=>inCat(d)&&subFilter(d)},
+    {name:(p.zones.length||p.m30||p.m30out||p.capital)?'la zona exacta':null, fn:d=>inCat(d)&&subFilter(d)},
     {name:mySubs.length?'el tipo concreto de cocina':null, fn:d=>inCat(d)},
   ];
   steps.forEach(st=>{ const f=st.fn; st.fn = d => f(d) && pdPriceOk(d,p); });
@@ -5596,7 +5629,7 @@ function pdPlaceToItem(pl, cm, city){
 async function pdLive(want, p, cityName, limit){
   const timeout = new Promise(res=>setTimeout(()=>res({items:[], error:'el mapa abierto tarda demasiado; te enseño lo que ya tengo'}), 9000));
   const r = await Promise.race([pdLiveCore(want, p, cityName, limit), timeout]);
-  if(r && Array.isArray(r.items)) r.items = r.items.filter(d=>!pdExcluido(d,p) && !(p.indoor && rentaOutdoor(d)) && pdPriceOk(d,p) && pdDishOk(d,p,want) && !(d.cm==='Shisha Lounge' && want.id!=='shisha') && !/hostel/i.test(d.n||''));
+  if(r && Array.isArray(r.items)) r.items = r.items.filter(d=>!pdExcluido(d,p) && (!p.m30 || !Number.isFinite(d.lat) || rentaDentroM30(d)) && (!p.m30out || !Number.isFinite(d.lat) || !rentaDentroM30(d)) && !(p.indoor && rentaOutdoor(d)) && pdPriceOk(d,p) && pdDishOk(d,p,want) && !(d.cm==='Shisha Lounge' && want.id!=='shisha') && !/hostel/i.test(d.n||''));
   return r;
 }
 async function pdLiveCore(want, p, cityName, limit){
@@ -5975,6 +6008,8 @@ function pdUnderstoodHTML(p, mode){
   (p.namedQueries||[]).forEach(n=>chips.push('🔎 '+n));
   if(p.maxWalk) chips.push('🚶 máx. '+p.maxWalkLabel);
   if(p.m30) chips.push('📍 Dentro de la M-30');
+  if(p.m30out) chips.push('📍 Fuera de la M-30');
+  if(p.capital) chips.push('📍 Madrid capital');
   if(p.city) chips.push('🌍 '+p.city.replace(/\b\w/g,c=>c.toUpperCase()));
   if(p.time!=null) chips.push('🕘 '+pdFmt(p.time));
   if(p.meal) chips.push(p.meal==='comida'?'☀️ Comida':'🌙 Cena');
@@ -8758,7 +8793,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v75';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v76';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

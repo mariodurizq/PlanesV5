@@ -8544,7 +8544,7 @@ const RENTA_FIREBASE = {   // configuración pública por diseño; la seguridad 
   messagingSenderId: "554746096242",
   appId: "1:554746096242:web:06ccb42742f58ab0c8b0eb"
 };
-const CLAVES = ['radar-favorites','renta-mis-sitios','radar-match-v1','radar-collections-v1','radar-plan-history-v1','radar-smart-plan-v1','renta-votaciones-v1','radar-v6-lab'];
+const CLAVES = ['radar-favorites','renta-mis-sitios','radar-match-v1','radar-collections-v1','radar-plan-history-v1','radar-smart-plan-v1','renta-votaciones-v1','radar-v6-lab','renta-pasaporte-v1','renta-ciegas-v1'];
 const $b = s => document.querySelector(s);
 const btn = $b('[data-cuenta]'), btnBorrar = $b('[data-cuenta-borrar]');
 const aviso = t => { const el=document.createElement('div'); el.className='renta-toast'; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),3400); };
@@ -8824,7 +8824,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v82';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v83';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -8847,5 +8847,338 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
   });
 })();
 </script>
+<style id="renta-ciegas-css">
+/* Plan a ciegas y Pasaporte de Madrid */
+.rc-ov{position:fixed;inset:0;z-index:2147483000;background:var(--bg);color:var(--ink);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 90px)}
+.rc-ov[hidden]{display:none}
+.rc-wrap{max-width:560px;margin:0 auto}
+.rc-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.rc-head h2{margin:0;font-size:26px;line-height:1.1;font-weight:900;letter-spacing:-.5px}
+.rc-head p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.rc-x{margin-left:auto;flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:18px;cursor:pointer}
+.rc-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.rc-lbl{display:block;font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.rc-opts{display:flex;flex-wrap:wrap;gap:8px}
+.rc-opts button{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
+.rc-opts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.rc-main{width:100%;margin-top:18px;padding:16px;border:0;border-radius:16px;background:var(--accent);color:var(--on-accent,#fff);font-size:17px;font-weight:900;cursor:pointer}
+.rc-main[disabled]{opacity:.6}
+.rc-sec{width:100%;margin-top:10px;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:15px;font-weight:800;cursor:pointer}
+.rc-mini{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:13px;cursor:pointer;padding:8px 4px}
+.rc-dots{display:flex;gap:6px;margin:4px 0 6px}
+.rc-dots i{flex:1;height:6px;border-radius:9px;background:var(--line)}
+.rc-dots i.on{background:var(--accent)}
+.rc-stop .rc-n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent,#fff);font-weight:900;font-size:14px;margin-right:8px}
+.rc-stop h3{margin:8px 0 4px;font-size:21px;font-weight:900}
+.rc-meta{color:var(--muted);font-size:14px}
+.rc-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.rc-row a,.rc-row button{flex:1 1 140px;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-weight:800;font-size:14px;text-decoration:none;cursor:pointer}
+.rc-row .rc-go{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.rc-sobre{position:relative;text-align:center;padding:22px 16px;border-radius:22px;border:2px dashed var(--accent);background:linear-gradient(160deg,var(--surface),var(--surface-2))}
+.rc-sobre .rc-q{font-size:54px;line-height:1}
+.rc-sobre h3{margin:8px 0 2px;font-size:20px;font-weight:900}
+.rc-pistas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.rc-pistas span{padding:8px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:700}
+.rc-lock{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:14px;border:1px solid var(--line);color:var(--muted);font-weight:700;margin:8px 0}
+.rc-msg{margin:10px 0;padding:12px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-size:14px}
+.rc-flip{animation:rcflip .6s ease}
+@keyframes rcflip{0%{transform:perspective(600px) rotateY(90deg);opacity:0}100%{transform:none;opacity:1}}
+.rc-toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);z-index:2147483600;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:90vw;text-align:center}
+.ps-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ps-stats div{text-align:center;padding:12px 6px;border-radius:16px;background:var(--surface-2)}
+.ps-stats b{display:block;font-size:26px;font-weight:900}
+.ps-stats small{color:var(--muted);font-size:12px;font-weight:700}
+.ps-dist{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ps-dist span{padding:9px 4px;border-radius:10px;text-align:center;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--muted);line-height:1.15}
+.ps-dist span.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.ps-ins{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ps-ins div{padding:12px;border-radius:14px;border:1px solid var(--line);opacity:.55}
+.ps-ins div.on{opacity:1;background:var(--surface-2);border-color:var(--accent)}
+.ps-ins b{display:block;font-size:15px}
+.ps-ins small{color:var(--muted);font-size:12px}
+.ps-bar{height:5px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}
+.ps-bar i{display:block;height:100%;background:var(--accent)}
+.ps-list div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.ps-list div:first-child{border-top:0}
+.ps-near button{margin-left:auto}
+</style>
+<div class="rc-ov" id="rcOv" role="dialog" aria-modal="true" aria-label="Plan a ciegas" hidden><div class="rc-wrap" id="rcBody"></div></div>
+<div class="rc-ov" id="psOv" role="dialog" aria-modal="true" aria-label="Pasaporte de Madrid" hidden><div class="rc-wrap" id="psBody"></div></div>
+<script id="renta-ciegas">
+// 🎁 Plan a ciegas: Pídeme monta el plan, pero solo se ve la parada en la que estás; la siguiente llega como un sobre con pistas.
+// 🗺️ Pasaporte de Madrid: al estar en la puerta de un sitio de la app se sella (GPS), con distritos e insignias.
+// Todo se guarda solo en el móvil (y en la cuenta si la persona inicia sesión). Nada de ubicación sale del teléfono.
+(function(){
+  const LS_C = 'renta-ciegas-v1', LS_P = 'renta-pasaporte-v1';
+  const ls = { get(k,d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v==null ? d : v; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+  const $ = id => document.getElementById(id);
+  const esc = s => (typeof pdEsc==='function' ? pdEsc(s) : String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])));
+  const evento = n => { try{ window.rentaEvento && window.rentaEvento(n); }catch(e){} };
+  const vibra = () => { try{ const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics; if(H) H.impact({style:'MEDIUM'}); else if(navigator.vibrate) navigator.vibrate(35); }catch(e){} };
+  const hoy = () => new Date().toISOString().slice(0,10);
+  const fmt = m => (typeof pdFmt==='function' ? pdFmt(m) : '');
+  const km = (a,b) => haversine(Number(a.lat),Number(a.lon),Number(b.lat),Number(b.lon));
+  function toast(t){ const e = document.createElement('div'); e.className='rc-toast'; e.textContent=t; document.body.appendChild(e); setTimeout(()=>e.remove(), 3200); }
+  function posicion(){
+    return new Promise(res=>{
+      if(!navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(p=>{ const c={lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy||50}; try{ userCoords = {lat:c.lat, lon:c.lon}; }catch(e){} res(c); }, ()=>res(null), {enableHighAccuracy:true, timeout:12000, maximumAge:5000});
+    });
+  }
+  async function compartir(texto, archivo){
+    try{
+      if(archivo && navigator.canShare && navigator.canShare({files:[archivo]})){ await navigator.share({files:[archivo], text:texto}); return; }
+      const S = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+      if(S){ await S.share({text:texto}); return; }
+      if(navigator.share){ await navigator.share({text:texto}); return; }
+      await navigator.clipboard.writeText(texto); toast('📋 Copiado: pégalo donde quieras');
+    }catch(e){}
+  }
+  function tipo(d){
+    const c = (d.cm||'')+' '+(d.cd||'');
+    if(/Discoteca|Club/i.test(c)) return {e:'🕺', pista:'Para darlo todo', k:'noche'};
+    if(/Cocteler|Shisha|copas|cóctel/i.test(c)) return {e:'🍸', pista:'Para brindar', k:'noche'};
+    if(/Rooftop|Terraza|azotea/i.test(c)) return {e:'🌇', pista:'Con vistas o al aire libre', k:'noche'};
+    if(/Café|Brunch|Postres|Helad|Pasteler|Churr/i.test(c)) return {e:'☕', pista:'Algo calentito o dulce', k:'cafe'};
+    if(/Bar\/Cervecer|tapas|Taberna|Vermu/i.test(c)) return {e:'🍺', pista:'Cañas y algo de picar', k:'tapas'};
+    if(/Ocio|Museo|Karaoke|Escape|Cine|Teatro|Bolera/i.test(c)) return {e:'🎲', pista:'Algo diferente', k:'ocio'};
+    return {e:'🍽️', pista:'Ven con hambre', k:'comida'};
+  }
+  function rumbo(a,b){
+    const r = x=>x*Math.PI/180, la1=r(Number(a.lat)), la2=r(Number(b.lat)), dl=r(Number(b.lon)-Number(a.lon));
+    const g = (Math.atan2(Math.sin(dl)*Math.cos(la2), Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI+360)%360;
+    return ['el norte','el noreste','el este','el sureste','el sur','el suroeste','el oeste','el noroeste'][Math.round(g/45)%8];
+  }
+  const inicial = n => { const t = String(n||'').replace(/^(la|el|los|las|the|bar|restaurante|taberna|café|cafe)\s+/i,'').trim(); return (t[0]||'?').toUpperCase(); };
+  const precio = p => p ? '💶 '+String(p).replace('-','–')+' €' : '';
+  const ruta = d => `https://www.google.com/maps/dir/?api=1&destination=${Number(d.lat).toFixed(6)},${Number(d.lon).toFixed(6)}&travelmode=walking`;
+
+  // ───────────── PASAPORTE ─────────────
+  const DISTRITOS = ['Centro','Arganzuela','Retiro','Salamanca','Chamartín','Tetuán','Chamberí','Fuencarral-El Pardo','Moncloa-Aravaca','Latina','Carabanchel','Usera','Puente de Vallecas','Moratalaz','Ciudad Lineal','Hortaleza','Villaverde','Villa de Vallecas','Vicálvaro','San Blas-Canillejas','Barajas'];
+  const SUR = ['Arganzuela','Usera','Carabanchel','Villaverde','Puente de Vallecas','Villa de Vallecas','Latina'];
+  const distritoDe = z => { const b = String(z||'').replace(/\s*\(.*\)$/,'').trim(); return DISTRITOS.includes(b) ? b : null; };
+  const pas = () => ls.get(LS_P, {sellos:{}, ciegas:0});
+  function resumen(P){
+    const S = Object.values(P.sellos||{});
+    const ds = new Set(S.map(s=>distritoDe(s.z)).filter(Boolean));
+    const cuenta = k => S.filter(s=>s.k===k).length;
+    return {
+      total:S.length, distritos:ds.size, ds,
+      cafe:cuenta('cafe'), tapas:cuenta('tapas'), noche:cuenta('noche'),
+      cocinas:new Set(S.filter(s=>s.k==='comida').map(s=>s.cm)).size,
+      ponzano:S.filter(s=>/ponzano/i.test((s.addr||'')+' '+s.n)).length,
+      sur:[...ds].filter(d=>SUR.includes(d)).length,
+      renta:S.filter(s=>s.mr).length, ciegas:P.ciegas||0
+    };
+  }
+  const INSIGNIAS = [
+    {id:'primero', e:'🎟️', n:'Primer sello', t:'Sella tu primer sitio', meta:1, f:r=>r.total},
+    {id:'d5', e:'🧭', n:'Explorador', t:'Sellos en 5 distritos', meta:5, f:r=>r.distritos},
+    {id:'d10', e:'🗺️', n:'Conquistador', t:'Sellos en 10 distritos', meta:10, f:r=>r.distritos},
+    {id:'d21', e:'👑', n:'Gato de pura cepa', t:'Los 21 distritos de Madrid', meta:21, f:r=>r.distritos},
+    {id:'cafe', e:'🥞', n:'Rey del brunch', t:'5 cafés, brunch o dulces', meta:5, f:r=>r.cafe},
+    {id:'tapas', e:'🍺', n:'Ruta del tapeo', t:'5 bares de cañas o tapas', meta:5, f:r=>r.tapas},
+    {id:'noche', e:'🌙', n:'Noctámbulo', t:'5 coctelerías, rooftops o discotecas', meta:5, f:r=>r.noche},
+    {id:'cocinas', e:'🌍', n:'Vuelta al mundo', t:'5 tipos de cocina distintos', meta:5, f:r=>r.cocinas},
+    {id:'ponzano', e:'🍷', n:'Ponzaner', t:'3 sitios de la calle Ponzano', meta:3, f:r=>r.ponzano},
+    {id:'sur', e:'🧡', n:'Del sur con orgullo', t:'Sellos en 3 distritos del sur', meta:3, f:r=>r.sur},
+    {id:'renta', e:'🐻', n:'Renta mazo', t:'5 «Sitios que rentan»', meta:5, f:r=>r.renta},
+    {id:'ciegas', e:'🎁', n:'A ciegas', t:'Completa un plan a ciegas', meta:1, f:r=>r.ciegas}
+  ];
+  const ganadas = P => { const r = resumen(P); return INSIGNIAS.filter(i=>i.f(r)>=i.meta).map(i=>i.id); };
+  function sellar(d){
+    const P = pas(), antes = new Set(ganadas(P)), ya = P.sellos[d.n];
+    P.sellos[d.n] = ya ? Object.assign(ya, {veces:(ya.veces||1)+1, ult:hoy()}) :
+      {n:d.n, d:hoy(), z:d.z||'', cm:d.cm||'', addr:d.addr||'', lat:Number(d.lat), lon:Number(d.lon), mr:!!d.mr, k:tipo(d).k, veces:1};
+    ls.set(LS_P, P); vibra();
+    toast(ya ? `🗺️ ${d.n}: ya lo tenías sellado (visita ${P.sellos[d.n].veces})` : `🗺️ ¡Sello conseguido! ${d.n}${distritoDe(d.z)?' · '+distritoDe(d.z):''}`);
+    if(!ya) evento('pasaporte-sello');
+    setTimeout(()=>INSIGNIAS.filter(i=>!antes.has(i.id) && ganadas(P).includes(i.id)).forEach((i,k)=>setTimeout(()=>{ toast(`🏅 Nueva insignia: ${i.e} ${i.n}`); vibra(); }, k*3400)), 3300);
+    return !ya;
+  }
+  window.rentaSellar = sellar;
+  function marcarCiegaCompletada(){ const P = pas(), antes = new Set(ganadas(P)); P.ciegas = (P.ciegas||0)+1; ls.set(LS_P, P); if(!antes.has('ciegas')) setTimeout(()=>toast('🏅 Nueva insignia: 🎁 A ciegas'), 3400); }
+
+  function pintarPasaporte(cerca){
+    const P = pas(), r = resumen(P), gan = new Set(ganadas(P));
+    const S = Object.values(P.sellos).sort((a,b)=>String(b.ult||b.d).localeCompare(String(a.ult||a.d)));
+    $('psBody').innerHTML = `
+      <div class="rc-head"><div><h2>🗺️ Pasaporte de Madrid</h2><p>Cuando estés en la puerta de un sitio, séllalo. Completa los 21 distritos y gana insignias.</p></div><button class="rc-x" data-ps-cerrar aria-label="Cerrar">✕</button></div>
+      <div class="ps-stats"><div><b>${r.total}</b><small>sellos</small></div><div><b>${r.distritos}/21</b><small>distritos</small></div><div><b>${gan.size}/${INSIGNIAS.length}</b><small>insignias</small></div></div>
+      <button class="rc-main" data-ps-aqui>📍 Sellar dónde estoy</button>
+      <div id="psCerca">${cerca||''}</div>
+      <span class="rc-lbl">Distritos</span>
+      <div class="ps-dist">${DISTRITOS.map(d=>`<span class="${r.ds.has(d)?'on':''}">${esc(d.replace('Fuencarral-El Pardo','Fuencarral').replace('Moncloa-Aravaca','Moncloa').replace('San Blas-Canillejas','San Blas').replace('Puente de Vallecas','Pte. Vallecas').replace('Villa de Vallecas','Villa Vallecas'))}</span>`).join('')}</div>
+      <span class="rc-lbl">Insignias</span>
+      <div class="ps-ins">${INSIGNIAS.map(i=>{ const v=Math.min(i.f(r),i.meta); return `<div class="${gan.has(i.id)?'on':''}"><b>${i.e} ${esc(i.n)}</b><small>${esc(i.t)} · ${v}/${i.meta}</small><div class="ps-bar"><i style="width:${Math.round(v/i.meta*100)}%"></i></div></div>`; }).join('')}</div>
+      <span class="rc-lbl">Tus sellos</span>
+      <div class="rc-card ps-list">${S.length ? S.slice(0,40).map(s=>`<div><span>${tipo(s).e} ${esc(s.n)}</span><small class="rc-meta">${esc(distritoDe(s.z)||s.z||'')} · ${esc(String(s.d).split('-').reverse().join('/'))}${s.veces>1?' · ×'+s.veces:''}</small></div>`).join('') : '<div class="rc-meta">Aún no tienes sellos. Ve a un sitio de la app y pulsa «Sellar dónde estoy» en la puerta.</div>'}</div>
+      ${r.total ? '<button class="rc-sec" data-ps-compartir>📤 Compartir mi Madrid</button>' : ''}
+      <p class="rc-meta" style="margin-top:14px">Tu ubicación solo se usa en tu móvil para comprobar que estás en el sitio; no se guarda ni se envía.</p>`;
+  }
+  async function sellarAqui(){
+    $('psCerca').innerHTML = '<div class="rc-msg">📡 Buscando dónde estás…</div>';
+    const c = await posicion();
+    if(!c){ $('psCerca').innerHTML = '<div class="rc-msg">No puedo ver tu ubicación. Permite la ubicación para Me Renta Mazo en los ajustes del móvil y vuelve a probar.</div>'; return; }
+    const radio = Math.max(80, Math.min(150, c.acc||80));
+    const cerca = (typeof DATA!=='undefined'?DATA:[]).filter(d=>d.locationVerified && Number.isFinite(Number(d.lat)) && Number(d.lat)).map(d=>Object.assign({}, d, {_m:km(c,d)*1000})).filter(d=>d._m<=radio).sort((a,b)=>a._m-b._m).slice(0,6);
+    if(!cerca.length){ $('psCerca').innerHTML = `<div class="rc-msg">No veo ningún sitio de Me Renta Mazo a menos de ${Math.round(radio)} m de ti. Acércate a la puerta y vuelve a probar.</div>`; return; }
+    pdCercaCache = cerca;
+    $('psCerca').innerHTML = `<div class="rc-card ps-list ps-near">${cerca.map((d,i)=>`<div><span>${tipo(d).e} ${esc(d.n)}<br><small class="rc-meta">a ${Math.round(d._m)} m</small></span><button class="rc-sec" style="width:auto;margin:0" data-ps-sellar="${i}">Sellar</button></div>`).join('')}</div>`;
+  }
+  let pdCercaCache = [];
+  async function imagenMadrid(){
+    const P = pas(), r = resumen(P), gan = INSIGNIAS.filter(i=>ganadas(P).includes(i.id));
+    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350; const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0,0,0,1350); gr.addColorStop(0,'#a3142b'); gr.addColorStop(1,'#2a040b'); g.fillStyle = gr; g.fillRect(0,0,1080,1350);
+    g.fillStyle = '#fff'; g.textAlign = 'center';
+    g.font = '900 64px system-ui, sans-serif'; g.fillText('Mi Madrid', 540, 170);
+    g.font = '700 34px system-ui, sans-serif'; g.fillStyle = '#ffd6dc'; g.fillText('Pasaporte de Me Renta Mazo', 540, 225);
+    const caja = (x, n, t) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.roundRect ? g.roundRect(x, 290, 300, 220, 36) : g.rect(x,290,300,220); g.fill(); g.fillStyle = '#fff'; g.font = '900 96px system-ui, sans-serif'; g.fillText(n, x+150, 420); g.font = '700 30px system-ui, sans-serif'; g.fillStyle = '#ffd6dc'; g.fillText(t, x+150, 470); };
+    caja(60, String(r.total), 'sellos'); caja(390, r.distritos+'/21', 'distritos'); caja(720, String(gan.length), 'insignias');
+    g.fillStyle = '#fff'; g.font = '800 40px system-ui, sans-serif'; g.fillText(gan.slice(0,6).map(i=>i.e).join('  ') || '🎟️', 540, 610);
+    const S = Object.values(P.sellos).sort((a,b)=>String(b.d).localeCompare(String(a.d))).slice(0,6);
+    g.font = '700 36px system-ui, sans-serif'; g.textAlign = 'left';
+    S.forEach((s,i)=>{ g.fillStyle = '#fff'; g.fillText('✓ '+(s.n.length>34?s.n.slice(0,33)+'…':s.n), 120, 730+i*72); });
+    g.textAlign = 'center'; g.font = '900 52px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText('merentamazo.com', 540, 1250);
+    return new Promise(res=>cv.toBlob(b=>res(b ? new File([b], 'mi-madrid.png', {type:'image/png'}) : null), 'image/png'));
+  }
+  function abrirPasaporte(){ pintarPasaporte(); $('psOv').hidden = false; document.body.style.overflow='hidden'; evento('pasaporte-abrir'); }
+  function cerrarPasaporte(){ $('psOv').hidden = true; document.body.style.overflow=''; }
+
+  // ───────────── PLAN A CIEGAS ─────────────
+  const ZONAS = ['Centro','Malasaña','Chueca','La Latina','Lavapiés','Huertas','Chamberí','Ponzano','Salamanca','Retiro','Conde Duque','Argüelles','Cerca de mí'];
+  const elec = {zona:'Malasaña', momento:'noche', con:'amigos', bolsa:'30'};
+  const estado = () => ls.get(LS_C, null);
+  function consulta(){
+    const z = elec.zona==='Cerca de mí' ? 'cerca de mí' : 'en '+elec.zona;
+    let q;
+    if(elec.momento==='manana') q = elec.con==='familia' ? `brunch y luego comer ${z} con niños` : `brunch y luego comer ${z}`;
+    else if(elec.momento==='tarde') q = elec.con==='familia' ? `merendar y luego cenar ${z} con niños` : `merendar, luego unas cañas y después cenar ${z}`;
+    else q = elec.con==='pareja' ? `cena romántica y luego cócteles ${z}` : elec.con==='familia' ? `cenar ${z} con niños` : `cenar, luego copas y acabar bailando ${z}`;
+    if(elec.bolsa==='15') q += ' por menos de 15 euros por persona';
+    else if(elec.bolsa==='30') q += ' por unos 30 euros por persona';
+    return q;
+  }
+  function pintarFormulario(msg){
+    const op = (k, v, t) => `<button type="button" data-rc-op="${k}" data-v="${v}" aria-pressed="${elec[k]===v}">${t}</button>`;
+    $('rcBody').innerHTML = `
+      <div class="rc-head"><div><h2>🎁 Plan a ciegas</h2><p>Te monto el plan, pero solo verás la primera parada. La siguiente llega como un sobre con pistas cuando llegues.</p></div><button class="rc-x" data-rc-cerrar aria-label="Cerrar">✕</button></div>
+      ${msg ? `<div class="rc-msg">${msg}</div>` : ''}
+      <div class="rc-card">
+        <span class="rc-lbl" style="margin-top:0">¿Por dónde?</span><div class="rc-opts">${ZONAS.map(z=>op('zona', z, (z==='Cerca de mí'?'📍 ':'')+z)).join('')}</div>
+        <span class="rc-lbl">¿Cuándo?</span><div class="rc-opts">${op('momento','manana','☀️ Mañana')}${op('momento','tarde','🌇 Tarde')}${op('momento','noche','🌙 Noche')}</div>
+        <span class="rc-lbl">¿Con quién?</span><div class="rc-opts">${op('con','pareja','💘 Pareja')}${op('con','amigos','👯 Amigos')}${op('con','solo','🙋 Solo')}${op('con','familia','🧒 Familia')}</div>
+        <span class="rc-lbl">¿Cuánto por persona?</span><div class="rc-opts">${op('bolsa','15','💸 Menos de 15 €')}${op('bolsa','30','💶 Unos 30 €')}${op('bolsa','0','🤑 Sin límite')}</div>
+        <button class="rc-main" data-rc-crear>🎁 Sorpréndeme</button>
+      </div>
+      <p class="rc-meta">Consejo: no mires las pistas extra si quieres que sea sorpresa de verdad 😉</p>`;
+  }
+  async function crear(){
+    const b = document.querySelector('[data-rc-crear]'); if(b){ b.disabled = true; b.textContent = '🎲 Preparando el sobre…'; }
+    if(elec.zona==='Cerca de mí'){ const c = await posicion(); if(!c){ pintarFormulario('No puedo ver tu ubicación: elige una zona.'); return; } }
+    try{
+      const q = consulta(), p = pdParse(q); p.modeHint = 'plan';
+      const out = await pdBuildPlan(p);
+      const paradas = (out.stops||[]).filter(s=>!s._paseo && planHasCoords(s) && s.n).map(s=>({n:s.n, lat:Number(s.lat), lon:Number(s.lon), ini:s._start, fin:s._end, cm:s.cm||'', cd:s.cd||'', z:s.z||'', p:s.p||'', addr:s.addr||'', mr:!!s.mr}));
+      if(paradas.length < 2){ pintarFormulario('No he podido montar un plan a ciegas con esas opciones. Prueba otra zona u otro momento.'); return; }
+      ls.set(LS_C, {q, zona:elec.zona, momento:elec.momento, creado:Date.now(), dia:hoy(), rev:1, extra:{}, paradas, fin:false});
+      evento('ciegas-creado'); vibra(); pintarPlan(true);
+    }catch(e){ pintarFormulario('Algo ha fallado al montar el plan. Vuelve a probar en un momento.'); }
+  }
+  function pintarPlan(animar, msg){
+    const E = estado(); if(!E){ pintarFormulario(); return; }
+    const n = E.paradas.length, rev = Math.min(E.rev, n), act = E.paradas[rev-1], sig = E.paradas[rev];
+    const titulo = {manana:'mañana', tarde:'tarde', noche:'noche'}[E.momento] || '';
+    let h = `<div class="rc-head"><div><h2>🎁 Tu plan a ciegas</h2><p>${esc(E.zona)}${titulo?' · '+titulo:''} · ${n} paradas</p></div><button class="rc-x" data-rc-cerrar aria-label="Cerrar">✕</button></div>
+      <div class="rc-dots">${E.paradas.map((_,i)=>`<i class="${i<rev?'on':''}"></i>`).join('')}</div>${msg?`<div class="rc-msg">${msg}</div>`:''}`;
+    E.paradas.slice(0, rev).forEach((d,i)=>{
+      const t = tipo(d), actual = i===rev-1 && !E.fin;
+      h += `<div class="rc-card rc-stop${animar && i===rev-1 ? ' rc-flip':''}"${actual?'':' style="opacity:.75"'}>
+        <div class="rc-meta"><span class="rc-n">${i+1}</span>${fmt(d.ini)} · ${t.e} ${esc(typeof rentaCatTexto==='function'?rentaCatTexto(d):d.cm)}</div>
+        <h3>${esc(d.n)}</h3><div class="rc-meta">${esc([d.addr, d.z].filter(Boolean).join(' · '))}${d.p?' · '+esc(precio(d.p)):''}</div>
+        ${actual ? `<div class="rc-row"><a href="${ruta(d)}" target="_blank" rel="noopener">🧭 Cómo llegar</a><button class="rc-go" data-rc-aqui>${sig ? '📍 Ya estoy aquí' : '🏁 Ya estoy aquí'}</button></div>` : ''}
+      </div>`;
+    });
+    if(sig && !E.fin){
+      const t = tipo(sig), mins = Math.max(3, Math.round(km(act, sig)*13)), ex = E.extra[rev];
+      h += `<div class="rc-card rc-sobre"><div class="rc-q">✉️</div><h3>Parada ${rev+1}: sorpresa</h3><div class="rc-meta">a las ${fmt(sig.ini)}</div>
+        <div class="rc-pistas"><span>${t.e} ${esc(t.pista)}</span><span>🚶 A unos ${mins} min hacia ${rumbo(act, sig)}</span>${sig.p?`<span>${esc(precio(sig.p))}</span>`:''}${ex?`<span>🔤 Empieza por «${esc(inicial(sig.n))}»</span>`:''}</div>
+        ${ex ? '' : '<button class="rc-mini" data-rc-pista>🔎 Pista extra</button>'}
+      </div>`;
+      E.paradas.slice(rev+1).forEach((d,i)=>{ h += `<div class="rc-lock"><span>🔒 Parada ${rev+2+i}</span><span>${fmt(d.ini)}</span></div>`; });
+      h += `<button class="rc-mini" data-rc-desvelar>👀 No aguanto: desvelar la siguiente ya</button>`;
+    }
+    if(E.fin){
+      h += `<div class="rc-card" style="text-align:center"><div style="font-size:54px">🎉</div><h3 style="margin:6px 0">¡Plan completado!</h3><p class="rc-meta">Has hecho ${n} paradas a ciegas. Las que confirmaste con el GPS ya están en tu Pasaporte.</p>
+        <button class="rc-main" data-rc-compartir>📤 Retar a alguien</button><button class="rc-sec" data-rc-pasaporte>🗺️ Ver mi Pasaporte</button><button class="rc-sec" data-rc-nuevo>🎁 Otro plan a ciegas</button></div>`;
+    } else {
+      h += `<button class="rc-sec" data-rc-compartir>📤 Retar a alguien a hacer uno</button><button class="rc-mini" data-rc-abandonar>Abandonar este plan</button>`;
+    }
+    $('rcBody').innerHTML = h;
+  }
+  async function estoyAqui(forzar){
+    const E = estado(); if(!E) return;
+    const act = E.paradas[E.rev-1];
+    let sellado = false;
+    if(!forzar){
+      const btn = document.querySelector('[data-rc-aqui]'); if(btn){ btn.disabled = true; btn.textContent = '📡 Comprobando…'; }
+      const c = await posicion();
+      if(c){
+        const m = km(c, act)*1000, radio = Math.max(150, Math.min(250, c.acc||150));
+        if(m > radio){ pintarPlan(false, `Te veo a ${m<1000 ? Math.round(m)+' m' : (m/1000).toFixed(1).replace('.',',')+' km'} de ${esc(act.n)}. <button class="rc-mini" data-rc-forzar>Desvelar igualmente (sin sello)</button>`); return; }
+        sellado = sellar(act) || true;
+      }
+    }
+    avanzar(sellado ? '' : 'Sin GPS no puedo sellarlo en tu Pasaporte, pero el plan sigue 😉');
+  }
+  function avanzar(msg){
+    const E = estado(); if(!E) return;
+    if(E.rev >= E.paradas.length){ E.fin = true; ls.set(LS_C, E); marcarCiegaCompletada(); evento('ciegas-completado'); vibra(); pintarPlan(false, msg); return; }
+    E.rev += 1; ls.set(LS_C, E); vibra(); pintarPlan(true, msg);
+  }
+  function abrirCiegas(){
+    const E = estado();
+    if(E && !E.fin && E.dia !== hoy() && Date.now()-E.creado > 36*3600e3){ ls.set(LS_C, null); }
+    estado() ? pintarPlan(false) : pintarFormulario();
+    $('rcOv').hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function cerrarCiegas(){ $('rcOv').hidden = true; document.body.style.overflow = ''; actualizarBoton(); }
+  function actualizarBoton(){ const b = $('rcAbrirPide'); if(!b) return; const E = estado(); b.textContent = E && !E.fin ? '🎁 Seguir mi plan a ciegas' : '🎁 Plan a ciegas'; }
+  window.rentaPlanCiegas = abrirCiegas; window.rentaPasaporte = abrirPasaporte;
+
+  // Botones de entrada: en Pídeme (debajo de «Pensar») y en «Tú»
+  function botones(){
+    const pb = $('pideBtn');
+    if(pb && !$('rcAbrirPide')){ const b = document.createElement('button'); b.type='button'; b.id='rcAbrirPide'; b.className='ghostBtn'; b.style.cssText='width:100%;margin-top:10px'; pb.insertAdjacentElement('afterend', b); actualizarBoton(); }
+    const grid = document.querySelector('#radarLabLauncher .radar-lab-grid');
+    if(grid && !grid.querySelector('[data-tu-ciegas]')){
+      grid.insertAdjacentHTML('afterbegin', `<button type="button" data-tu-ciegas><span>🎁</span><b>Plan a ciegas</b><small>Sorpresa parada a parada</small></button><button type="button" data-tu-pasaporte><span>🗺️</span><b>Pasaporte de Madrid</b><small>Sella sitios y completa distritos</small></button>`);
+    }
+  }
+  document.addEventListener('click', e=>{
+    const t = e.target.closest('button,a'); if(!t) return;
+    if(t.id==='rcAbrirPide' || t.matches('[data-tu-ciegas]')){ abrirCiegas(); return; }
+    if(t.matches('[data-tu-pasaporte],[data-rc-pasaporte]')){ cerrarCiegas(); abrirPasaporte(); return; }
+    if(t.matches('[data-rc-cerrar]')){ cerrarCiegas(); return; }
+    if(t.matches('[data-ps-cerrar]')){ cerrarPasaporte(); return; }
+    if(t.matches('[data-rc-op]')){ elec[t.dataset.rcOp] = t.dataset.v; t.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x===t))); return; }
+    if(t.matches('[data-rc-crear]')){ crear(); return; }
+    if(t.matches('[data-rc-aqui]')){ estoyAqui(false); return; }
+    if(t.matches('[data-rc-forzar],[data-rc-desvelar]')){ avanzar(''); return; }
+    if(t.matches('[data-rc-pista]')){ const E = estado(); if(E){ E.extra[E.rev] = 1; ls.set(LS_C, E); pintarPlan(false); } return; }
+    if(t.matches('[data-rc-abandonar]')){ ls.set(LS_C, null); pintarFormulario(); actualizarBoton(); return; }
+    if(t.matches('[data-rc-nuevo]')){ ls.set(LS_C, null); pintarFormulario(); actualizarBoton(); return; }
+    if(t.matches('[data-rc-compartir]')){ const E = estado(); compartir(`🎁 ${E && E.fin ? 'He completado' : 'Estoy haciendo'} un plan a ciegas${E?' por '+E.zona:''} con Me Renta Mazo: solo ves la siguiente parada cuando llegas. ¿Te atreves? https://merentamazo.com`); return; }
+    if(t.matches('[data-ps-aqui]')){ sellarAqui(); return; }
+    if(t.matches('[data-ps-sellar]')){ const d = pdCercaCache[+t.dataset.psSellar]; if(d){ sellar(d); setTimeout(()=>pintarPasaporte(), 400); } return; }
+    if(t.matches('[data-ps-compartir]')){ imagenMadrid().then(f=>{ const r = resumen(pas()); compartir(`🗺️ Mi Madrid: ${r.total} sitios sellados en ${r.distritos} de 21 distritos con el Pasaporte de Me Renta Mazo. https://merentamazo.com`, f); }); return; }
+  });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ if(!$('rcOv').hidden) cerrarCiegas(); if(!$('psOv').hidden) cerrarPasaporte(); } });
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', botones); else botones();
+  setTimeout(botones, 1500);
+})();
+</script>
+
 </body>
 </html>

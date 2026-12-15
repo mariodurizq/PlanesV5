@@ -4478,7 +4478,7 @@ const PD_CATS = [
   {id:'roof', cm:'Rooftop/Terraza', label:'🌇 Rooftop/terraza', role:5, dur:70, q:'rooftop terraza', kw:['rooftop','terraza','azotea','vistas','sky bar']},
   {id:'cock', cm:'Coctelería', label:'🍸 Copas', role:6, dur:80, q:'coctelería cócteles', kw:['cocktel','coctel','copa','copas','gintonic','gin tonic','gin-tonic','combinado','mojito','speakeasy','tomar algo','algo de beber']},
   {id:'shisha', cm:'Shisha Lounge', label:'💨 Shisha', role:7, dur:80, q:'shisha lounge cachimba', kw:['shisha','cachimba','hookah','narguile']},
-  {id:'disco', cm:'Discoteca/Club', label:'🕺 Discoteca', role:8, dur:150, q:'discoteca club', kw:['discoteca','disco ','club','bailar','fiesta','reggaeton','techno','after']},
+  {id:'disco', cm:'Discoteca/Club', label:'🕺 Discoteca', role:8, dur:150, q:'discoteca club', kw:['discoteca','disco ','club','bailar','bailando','a mover el esqueleto','fiesta','de fiesta','reggaeton','techno','after']},
 ];
 // Vocabulario ampliado: expresiones habituales → tipo de plan
 const PD_MORE_KW = {
@@ -5094,7 +5094,10 @@ function pdParse(raw){
           if(w._place && /\b(hasta|hacia)\b/.test(seg)) w._hasta = true;   // «pasear hasta X»: X es el final del paseo, se sale de la parada anterior
           return;
         }
-        const [a,b]=clauseOf(w._idx); const h=allPl.filter(x=>x.i>=a && x.i<b).pop();
+        const [a,b]=clauseOf(w._idx);
+        // «brunch en Chamberí y copas en Chueca»: cada parte se queda con el lugar que va justo detrás, antes de la siguiente parte
+        const sig = ordered.filter(o=>o!==w && o.id!=='paseo' && o._idx>w._idx).map(o=>o._idx).sort((x,y)=>x-y)[0] ?? text.length;
+        const h = allPl.filter(x=>x.i>w._idx && x.i<sig)[0] || allPl.filter(x=>x.i>=a && x.i<b).pop();
         const hereZone = /\b(por la zona|por ahi|por alli|cerca|alrededor|al lado)\b/.test(text.slice(a,b));
         if(w._fixed){ if(w._fixed.lat) last={n:w._fixed.n, lat:w._fixed.lat, lon:w._fixed.lon, r:0.6, a:[]}; return; }
         if(w._named && w._named.hint){ w._place = {n:w._named.hint.n, lat:w._named.hint.lat, lon:w._named.hint.lon, r:0.8, aliases:[]}; last = {n:w._named.hint.n, lat:w._named.hint.lat, lon:w._named.hint.lon, r:0.8, a:[]}; return; }
@@ -8810,7 +8813,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v80';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v81';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

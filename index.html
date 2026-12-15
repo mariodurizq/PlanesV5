@@ -8638,7 +8638,18 @@ if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
   const pestana = () => { const p = '/' + (document.body.dataset.tab || 'inicio'); if(p !== ultima){ ultima = p; contar(p); } };
   const s = document.createElement('script'); s.async = true; s.src = 'https://gc.zgo.at/count.js';
   s.dataset.goatcounter = 'https://' + GOATCOUNTER + '.goatcounter.com/count';
-  s.onload = () => { listo = true; contar('/' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'abrir-app' : 'abrir-web'), true); pestana(); };
+  // ¿Vuelve la gente? Solo se guarda en el propio móvil el día de la última visita; a GoatCounter llega un recuento anónimo
+  const vuelta = () => { try{
+    const hoy = new Date().toISOString().slice(0,10), ult = localStorage.getItem('renta-ultima-visita');
+    if(!ult){ contar('visita-primera', true); }
+    else if(ult !== hoy){
+      const dias = Math.round((new Date(hoy) - new Date(ult)) / 864e5);
+      contar('vuelve', true);
+      contar(dias<=1 ? 'vuelve-al-dia-siguiente' : dias<=7 ? 'vuelve-en-la-semana' : dias<=30 ? 'vuelve-en-el-mes' : 'vuelve-tras-mas-de-un-mes', true);
+    }
+    localStorage.setItem('renta-ultima-visita', hoy);
+  }catch(e){} };
+  s.onload = () => { listo = true; contar('/' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'abrir-app' : 'abrir-web'), true); vuelta(); pestana(); };
   document.head.appendChild(s);
   new MutationObserver(pestana).observe(document.body, {attributes: true, attributeFilter: ['data-tab']});
   window.rentaEvento = n => contar(n, true);   // p. ej. rentaEvento('plan-hecho')
@@ -8813,7 +8824,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v81';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v82';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

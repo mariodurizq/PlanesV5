@@ -55,39 +55,36 @@ def objetos(j):
             pila.extend(v for v in x.values() if isinstance(v, (list, dict)))
 
 
-def de_especificacion(specs):
-    por_dia = {}
-    if isinstance(specs, dict):
-        specs = [specs]
-    for s in specs or []:
-        if not isinstance(s, dict):
-            continue
-        if s.get('validFrom') or s.get('validThrough'):
-            continue  # horarios especiales de fechas concretas: no son el horario habitual
-        dias = s.get('dayOfWeek')
-        dias = dias if isinstance(dias, list) else [dias]
-        a, c = hhmm(s.get('opens')), hhmm(s.get('closes'))
-        for d in dias:
-            clave = str(d or '').rstrip('/').split('/')[-1].strip().lower()
-            if clave not in NOMBRE:
-                continue
-            k = NOMBRE[clave]
-            if a is None and c is None:
-                continue
-            if not a or not c:
-                return None
-            if a == c == '00:00':
-                por_dia.setdefault(k, []).append('00:00-24:00')
-                continue
-            if c == '00:00':
-                c = '24:00'
-            if a == c:
-                return None
-            por_dia.setdefault(k, []).append(f'{a}-{c}')
+def _rango(a, c):
+    if a is None or c is None:
+        return None
+    if c in ('00:00', '23:59'):
+        c = '24:00'
+    if a == c or (a == '00:00' and c == '24:00'):
+        return None  # «abre y cierra a la misma hora» o 24 h: suele ser un valor por defecto, no un horario real
+    return (a, c)
+
+
+def construir(por_dia):
+    """por_dia: {0..6: [(abre, cierra), …]} → texto OSM. Devuelve None si parece un horario de relleno."""
+    por_dia = {k: sorted(set(v)) for k, v in por_dia.items() if v}
+    # «00:00-01:00» el sábado = la continuación del viernes: se une al cierre del día anterior
+    for k in list(por_dia):
+        prev = (k + 6) % 7
+        for (a, c) in list(por_dia[k]):
+            if a == '00:00' and c <= '07:00':
+                por_dia[k].remove((a, c))
+                if por_dia.get(prev):
+                    ult = por_dia[prev][-1]
+                    if ult[1] == '24:00':
+                        por_dia[prev][-1] = (ult[0], c)
+        if not por_dia[k]:
+            del por_dia[k]
     if not por_dia:
         return None
-    # agrupa días consecutivos con el mismo horario: «Mo-Th 13:00-16:00; Fr-Sa …»
-    franjas = {k: ','.join(sorted(set(v))) for k, v in por_dia.items()}
+    franjas = {k: ','.join(f'{a}-{c}' for a, c in v) for k, v in por_dia.items()}
+    if len(franjas) == 7 and set(franjas.values()) == {'09:00-17:00'}:
+        return None  # horario por defecto de plugins de WordPress
     reglas, k = [], 0
     while k < 7:
         if k not in franjas:
@@ -107,28 +104,77 @@ def de_especificacion(specs):
     return '; '.join(reglas)
 
 
+def de_especificacion(specs):
+    por_dia = {}
+    if isinstance(specs, dict):
+        specs = [specs]
+    for s in specs or []:
+        if not isinstance(s, dict):
+            continue
+        if s.get('validFrom') or s.get('validThrough'):
+            continue  # horarios especiales de fechas concretas: no son el horario habitual
+        dias = s.get('dayOfWeek')
+        dias = dias if isinstance(dias, list) else [dias]
+        r = _rango(hhmm(s.get('opens')), hhmm(s.get('closes')))
+        for d in dias:
+            clave = str(d or '').rstrip('/').split('/')[-1].strip().lower()
+            if clave in NOMBRE and r:
+                por_dia.setdefault(NOMBRE[clave], []).append(r)
+    return construir(por_dia)
+
+
+def _dias(spec):
+    out = []
+    for parte in spec.split(','):
+        m = re.match(r'^(Mo|Tu|We|Th|Fr|Sa|Su)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?$', parte)
+        if not m:
+            return None
+        a = DIAS.index(m.group(1)); b = DIAS.index(m.group(2)) if m.group(2) else a
+        k = a
+        while True:
+            out.append(k)
+            if k == b:
+                break
+            k = (k + 1) % 7
+    return out
+
+
 def de_texto(oh):
-    """«openingHours» de schema.org ya usa la sintaxis de OSM (Mo-Fr 10:00-20:00)."""
+    """«openingHours» de schema.org (Mo-Fr 10:00-20:00). En schema.org cada entrada SUMA, no sustituye."""
     if isinstance(oh, str):
-        oh = [oh]
+        oh = re.split(r'\s*;\s*', oh)
     if not isinstance(oh, list):
         return None
-    reglas = []
+    por_dia = {}
     for r in oh:
         r = re.sub(r'\s+', ' ', str(r)).strip()
         r = re.sub(r'\s*-\s*', '-', r)
         r = re.sub(r'(?<=\d),\s*', ',', r)
-        r = r.replace('00:00-00:00', '00:00-24:00')
-        if r.lower() == 'mo-su':
-            return None
+        r = re.sub(r'(?<=[a-z]),\s*(?=[A-Z])', ',', r)
+        if not r:
+            continue
         if not REGLA.match(r):
             return None
-        reglas.append(r)
-    if not reglas:
-        return None
-    if not any(re.match(r'^(Mo|Tu|We|Th|Fr|Sa|Su)', r) for r in reglas) and len(reglas) > 1:
-        return None
-    return '; '.join(reglas)
+        partes = r.split(' ', 1)
+        if len(partes) == 1:
+            if not re.match(r'^\d', partes[0]):
+                return None  # «Mo-Su» sin horas
+            dias, horas = list(range(7)), partes[0]
+        else:
+            dias, horas = _dias(partes[0]), partes[1]
+        if dias is None:
+            return None
+        for k in dias:
+            por_dia.setdefault(k, [])
+        if horas == 'off':
+            continue
+        for h in horas.split(','):
+            a, c = h.split('-')
+            rg = _rango(hhmm(a), hhmm(c))
+            if rg:
+                for k in dias:
+                    por_dia[k].append(rg)
+    return construir(por_dia)
 
 
 TIPOS = re.compile(r'Restaurant|LocalBusiness|FoodEstablishment|BarOrPub|CafeOrCoffeeShop|NightClub|Bakery|IceCreamShop|'
@@ -182,7 +228,7 @@ def main():
     objetivo = [d for d in data if d.get('web') and not SALTAR.search(d['web']) and d.get('e') != 'Cerrado definitivamente'
                 and (todo or not d.get('oh') or d.get('ohFuente') == 'web')]
     print(f'{len(objetivo)} webs por revisar')
-    nuevos = cambiados = fallos = 0
+    nuevos = cambiados = fallos = quitados = 0
     hoy = datetime.date.today().isoformat()
     with concurrent.futures.ThreadPoolExecutor(12) as ex:
         for d, oh, err in ex.map(procesar, objetivo):
@@ -190,6 +236,10 @@ def main():
                 fallos += 1
                 continue
             if not oh:
+                if d.get('ohFuente') == 'web':  # la web ya no da un horario fiable: se quita el que pusimos
+                    for k in ('oh', 'ohFuente', 'ohFecha', 'hours'):
+                        d.pop(k, None)
+                    quitados += 1
                 continue
             if not d.get('oh'):
                 nuevos += 1
@@ -206,7 +256,7 @@ def main():
     lines[i] = 'const DATA = ' + json.dumps(data, ensure_ascii=False) + ';'
     (ROOT / 'index.html').write_text('\n'.join(lines), encoding='utf-8')
     total = sum(1 for d in data if d.get('oh'))
-    print(f'{nuevos} horarios nuevos desde la web · {cambiados} actualizados · {fallos} webs sin respuesta · {total} sitios con horario')
+    print(f'{nuevos} horarios nuevos desde la web · {cambiados} actualizados · {quitados} quitados · {fallos} webs sin respuesta · {total} sitios con horario')
 
 
 if __name__ == '__main__':

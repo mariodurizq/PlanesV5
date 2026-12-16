@@ -1797,6 +1797,15 @@ html .mr-sedes button:not(#_s):not(#_t):not(#_u){font-size:12px!important;paddin
 :root[data-theme="light"] .brand-name-light,:root[data-theme="dark"]:not([data-tint]) .brand-name-dark,:root[data-tint="crimson"] .brand-name-white{display:block}
 @media(max-width:420px){.brand-logo .brand-name{height:46px}}
 </style>
+<style id="renta-contraste">
+/* Contraste AA (4,5:1) en textos pequeños que no llegaban */
+#suggCount{color:#595959!important}
+html[data-theme="dark"] #suggCount{color:#b9a8ab!important}
+html[data-tint="crimson"] #suggCount{color:#f3d3d8!important}
+.rnt-siguenos > span,.rnt-siguenos > b{color:#5a5454!important}
+html[data-theme="dark"] .rnt-siguenos > span,html[data-theme="dark"] .rnt-siguenos > b{color:#cfc6c6!important}
+html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],html[data-theme="dark"]:not([data-tint="crimson"]) button[data-go-tab]{color:#ff5a6e!important}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -8703,6 +8712,7 @@ if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
     ov.addEventListener('click',e=>{ if(e.target===ov||e.target.closest('.cancel')) ov.remove(); const b=e.target.closest('[data-k]'); if(b){ motivo=b.dataset.k; ov.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',x===b)); send.disabled=false; } });
     send.onclick=async()=>{
       if(ov.querySelector('[name=botcheck]').value) { ov.remove(); return; }
+      try{ const hora=Date.now()-3600e3, env=(JSON.parse(localStorage.getItem('renta-avisos-envios')||'[]')).filter(t=>t>hora); if(env.length>=5){ send.textContent='Has enviado muchos avisos; prueba en un rato'; send.disabled=true; return; } env.push(Date.now()); localStorage.setItem('renta-avisos-envios', JSON.stringify(env)); }catch(e){}
       const det=ov.querySelector('textarea').value.trim(), d=general?null:venueOf(nombre), label=MOT.find(m=>m[0]===motivo)[1].replace(/^\S+\s/,'');
       const cuerpo=[general?'Aviso general de la app':`Sitio: ${nombre}`, d?`Zona: ${d.z||''} · Tipo: ${d.cd||d.cm||''}`:'', d&&d.lat?`Coordenadas: ${d.lat},${d.lon}`:'', `Motivo: ${label}`, det?`Descripción: ${det}`:'(sin descripción)', '', contexto(), `Enviado el ${new Date().toLocaleString('es-ES')}`].filter(x=>x!=='').join('\n');
       const aviso={titulo:`[Me Renta Mazo] ${general?'':nombre+' — '}${label}`, cuerpo, t:Date.now()};
@@ -8824,7 +8834,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v83';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v84';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

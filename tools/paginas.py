@@ -125,7 +125,7 @@ def pagina(path, titulo, h1, intro, sitios, otras, tipo):
     return f'''<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(titulo)}</title><meta name="description" content="{e(desc_meta)}">
-<link rel="canonical" href="{e(url)}"><meta property="og:title" content="{e(titulo)}"><meta property="og:description" content="{e(desc_meta)}">
+<link rel="canonical" href="{e(url)}"><meta property="og:title" content="{e(titulo)}"><meta property="og:description" content="{e(desc_meta)}"><meta property="og:type" content="website"><meta property="og:url" content="{e(url)}"><meta property="og:image" content="{BASE}og-image.jpg"><meta name="twitter:card" content="summary_large_image">
 <meta property="og:type" content="article"><meta property="og:url" content="{e(url)}"><meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
@@ -193,8 +193,8 @@ def main():
         bloques.append(f'<h2>{e("Toda Madrid" if z == "Madrid" else z)}</h2><ul>{enl}</ul>')
     idx = f'''<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Los mejores sitios de Madrid por zona y tipo | {MARCA}</title>
-<meta name="description" content="Listas de las mejores coctelerías, shishas, restaurantes, rooftops y discotecas de Madrid por barrio,, elegidos por Me Renta Mazo. Actualizado en {FECHA}.">
-<link rel="canonical" href="{BASE}mejores/"><link rel="icon" href="../icon-192.png">
+<meta name="description" content="Listas de las mejores coctelerías, shishas, restaurantes, rooftops y discotecas de Madrid por barrio, elegidos por Me Renta Mazo. Actualizado en {FECHA}.">
+<link rel="canonical" href="{BASE}mejores/"><link rel="icon" href="../icon-192.png"><meta property="og:title" content="Los mejores sitios de Madrid por zona y tipo"><meta property="og:image" content="{BASE}og-image.jpg"><meta property="og:url" content="{BASE}mejores/"><meta name="twitter:card" content="summary_large_image">
 <style>body{{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;background:#0b0b0b;color:#f5f5f5;line-height:1.55}}main{{max-width:760px;margin:0 auto;padding:20px 16px 60px}}
 a{{color:#f6c7cd}}h1{{font-size:28px}}h2{{font-size:19px;margin-top:26px}}ul{{padding-left:18px}}</style></head><body><main>
 <a href="../" style="font-weight:900;font-size:22px;color:#f5f5f5;text-decoration:none">{MARCA}</a>
@@ -202,11 +202,11 @@ a{{color:#f6c7cd}}h1{{font-size:28px}}h2{{font-size:19px;margin-top:26px}}ul{{pa
 {''.join(bloques)}</main></body></html>'''
     (out / 'index.html').write_text(idx, encoding='utf-8')
 
-    urls = [BASE, BASE + 'mejores/'] + [BASE + 'mejores/' + p for p in paginas]
+    urls = [BASE, BASE + 'mejores/', BASE + 'legal.html'] + [BASE + 'mejores/' + p for p in paginas]
     (SITE / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + ''.join(f'<url><loc>{e(u)}</loc><lastmod>{HOY.isoformat()}</lastmod></url>\n' for u in urls)
                                       + '</urlset>\n', encoding='utf-8')
-    (SITE / 'robots.txt').write_text(f'User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n', encoding='utf-8')
+    (SITE / 'robots.txt').write_text(f'User-agent: *\nAllow: /\nDisallow: /verificar.html\nSitemap: {BASE}sitemap.xml\n', encoding='utf-8')
     print(f'{len(paginas)} páginas + índice + sitemap ({len(sitios)} sitios)')
 
 

@@ -8975,7 +8975,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v89';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v90';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -9492,7 +9492,7 @@ html.v2 .card,html.v2 .aiBox,html.v2 .radar-lab-launcher{border-radius:24px}
   function arranca(){
     prepara();setTimeout(prepara,1500);setTimeout(prepara,4000);
     const q=new URLSearchParams(location.search);
-    if(!['sitio','votar','voto','tab','v','pide'].some(k=>q.has(k)) && typeof switchTab==='function'){try{switchTab('match');window.scrollTo(0,0);}catch(e){}}
+    if(!['sitio','votar','voto','tab','v','pide'].some(k=>q.has(k)) && typeof switchTab==='function'){try{switchTab('pide');window.scrollTo(0,0);}catch(e){}}
   }
   if(document.readyState==='complete') setTimeout(arranca,50); else window.addEventListener('load',()=>setTimeout(arranca,60));
 })();

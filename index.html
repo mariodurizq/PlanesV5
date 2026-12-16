@@ -8975,7 +8975,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v88';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v89';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -9499,7 +9499,7 @@ html.v2 .card,html.v2 .aiBox,html.v2 .radar-lab-launcher{border-radius:24px}
 </script>
 <style id="renta-galeria-css">
 [data-foto],.match-place-photo{cursor:zoom-in}
-.rg-ov{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.94);display:flex;flex-direction:column;color:#fff}
+.rg-ov{position:fixed;inset:0;z-index:2147483200;background:#000;display:flex;flex-direction:column;color:#fff}
 .rg-top{display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px 8px}
 .rg-top b{flex:1;font-size:16px;line-height:1.2}
 .rg-x{background:rgba(255,255,255,.14);border:0;color:#fff;width:40px;height:40px;border-radius:50%;font-size:22px;cursor:pointer}

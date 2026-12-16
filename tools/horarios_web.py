@@ -1,0 +1,213 @@
+"""Horarios sacados de la web oficial de cada sitio (datos estructurados schema.org).
+
+Muchas webs de restaurantes publican su horario en JSON-LD («openingHours» u
+«openingHoursSpecification») o en microdatos (itemprop="openingHours"). Este script lo lee
+y lo guarda en formato OSM en el campo «oh», con «ohFuente»: "web" y la fecha. No interpreta
+texto libre: si la web no da el horario de forma estructurada, el sitio se queda sin horario.
+
+No toca los horarios que vienen de OpenStreetMap (horarios.py), salvo que se le pase --todo.
+Sin Google, sin claves, sin coste.
+"""
+import json, re, sys, html, datetime, pathlib, concurrent.futures, urllib.request, ssl
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from ubicar import load_data  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+UA = 'Mozilla/5.0 (compatible; MeRentaMazoBot/1.0; +https://merentamazo.com)'
+SALTAR = re.compile(r'instagram\.com|facebook\.com|fb\.com|tiktok\.com|linktr\.ee|google\.|goo\.gl|privateaser|thefork|eltenedor|tripadvisor|wa\.me|whatsapp', re.I)
+DIAS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+NOMBRE = {'monday': 0, 'tuesday': 1, 'wednesday': 2, 'thursday': 3, 'friday': 4, 'saturday': 5, 'sunday': 6,
+          'lunes': 0, 'martes': 1, 'miercoles': 2, 'miércoles': 2, 'jueves': 3, 'viernes': 4, 'sabado': 5, 'sábado': 5, 'domingo': 6,
+          'mo': 0, 'tu': 1, 'we': 2, 'th': 3, 'fr': 4, 'sa': 5, 'su': 6}
+REGLA = re.compile(r'^(?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)* )?'
+                   r'(?:off|\d{2}:\d{2}-\d{2}:\d{2}(?:,\d{2}:\d{2}-\d{2}:\d{2})*)$')
+
+
+def bajar(url):
+    ctx = ssl.create_default_context()
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/html,*/*', 'Accept-Language': 'es-ES,es;q=0.9'})
+    with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+        if 'html' not in (r.headers.get('Content-Type') or 'text/html'):
+            return ''
+        return r.read(1_500_000).decode('utf-8', 'replace')
+
+
+def hhmm(t):
+    m = re.match(r'^\s*(\d{1,2}):(\d{2})', str(t or ''))
+    if not m:
+        return None
+    h, mi = int(m.group(1)), int(m.group(2))
+    if h > 24 or mi > 59:
+        return None
+    return f'{h:02d}:{mi:02d}'
+
+
+def objetos(j):
+    """Recorre el JSON-LD (listas, @graph, anidados) y devuelve todos los diccionarios."""
+    pila = [j]
+    while pila:
+        x = pila.pop()
+        if isinstance(x, list):
+            pila.extend(x)
+        elif isinstance(x, dict):
+            yield x
+            pila.extend(v for v in x.values() if isinstance(v, (list, dict)))
+
+
+def de_especificacion(specs):
+    por_dia = {}
+    if isinstance(specs, dict):
+        specs = [specs]
+    for s in specs or []:
+        if not isinstance(s, dict):
+            continue
+        if s.get('validFrom') or s.get('validThrough'):
+            continue  # horarios especiales de fechas concretas: no son el horario habitual
+        dias = s.get('dayOfWeek')
+        dias = dias if isinstance(dias, list) else [dias]
+        a, c = hhmm(s.get('opens')), hhmm(s.get('closes'))
+        for d in dias:
+            clave = str(d or '').rstrip('/').split('/')[-1].strip().lower()
+            if clave not in NOMBRE:
+                continue
+            k = NOMBRE[clave]
+            if a is None and c is None:
+                continue
+            if not a or not c:
+                return None
+            if a == c == '00:00':
+                por_dia.setdefault(k, []).append('00:00-24:00')
+                continue
+            if c == '00:00':
+                c = '24:00'
+            if a == c:
+                return None
+            por_dia.setdefault(k, []).append(f'{a}-{c}')
+    if not por_dia:
+        return None
+    # agrupa días consecutivos con el mismo horario: «Mo-Th 13:00-16:00; Fr-Sa …»
+    franjas = {k: ','.join(sorted(set(v))) for k, v in por_dia.items()}
+    reglas, k = [], 0
+    while k < 7:
+        if k not in franjas:
+            k += 1
+            continue
+        fin = k
+        while fin + 1 < 7 and franjas.get(fin + 1) == franjas[k]:
+            fin += 1
+        dias = DIAS[k] if fin == k else f'{DIAS[k]}-{DIAS[fin]}'
+        reglas.append(f'{dias} {franjas[k]}')
+        k = fin + 1
+    cerrados = [DIAS[k] for k in range(7) if k not in franjas]
+    if cerrados and len(franjas) >= 3:
+        reglas.append(','.join(cerrados) + ' off')
+    elif cerrados:
+        return None  # con menos de 3 días publicados lo más probable es que el horario esté incompleto
+    return '; '.join(reglas)
+
+
+def de_texto(oh):
+    """«openingHours» de schema.org ya usa la sintaxis de OSM (Mo-Fr 10:00-20:00)."""
+    if isinstance(oh, str):
+        oh = [oh]
+    if not isinstance(oh, list):
+        return None
+    reglas = []
+    for r in oh:
+        r = re.sub(r'\s+', ' ', str(r)).strip()
+        r = re.sub(r'\s*-\s*', '-', r)
+        r = re.sub(r'(?<=\d),\s*', ',', r)
+        r = r.replace('00:00-00:00', '00:00-24:00')
+        if r.lower() == 'mo-su':
+            return None
+        if not REGLA.match(r):
+            return None
+        reglas.append(r)
+    if not reglas:
+        return None
+    if not any(re.match(r'^(Mo|Tu|We|Th|Fr|Sa|Su)', r) for r in reglas) and len(reglas) > 1:
+        return None
+    return '; '.join(reglas)
+
+
+TIPOS = re.compile(r'Restaurant|LocalBusiness|FoodEstablishment|BarOrPub|CafeOrCoffeeShop|NightClub|Bakery|IceCreamShop|'
+                   r'Winery|Brewery|EntertainmentBusiness|TouristAttraction|Museum|Hotel|Store|Organization|Place', re.I)
+
+
+def horario_de(pagina):
+    candidatos = []
+    for bloque in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', pagina, re.S | re.I):
+        try:
+            j = json.loads(html.unescape(bloque.strip()))
+        except Exception:
+            try:
+                j = json.loads(bloque.strip(), strict=False)
+            except Exception:
+                continue
+        for o in objetos(j):
+            t = o.get('@type')
+            t = ' '.join(t) if isinstance(t, list) else str(t or '')
+            if not TIPOS.search(t) and 'openingHoursSpecification' not in o and 'openingHours' not in o:
+                continue
+            oh = None
+            if o.get('openingHoursSpecification'):
+                oh = de_especificacion(o['openingHoursSpecification'])
+            if not oh and o.get('openingHours'):
+                oh = de_texto(o['openingHours'])
+            if oh:
+                candidatos.append(oh)
+    if not candidatos:
+        micro = re.findall(r'itemprop=["\']openingHours["\'][^>]*content=["\']([^"\']+)["\']', pagina, re.I)
+        micro += re.findall(r'content=["\']([^"\']+)["\'][^>]*itemprop=["\']openingHours["\']', pagina, re.I)
+        if micro:
+            oh = de_texto(micro)
+            if oh:
+                candidatos.append(oh)
+    distintos = set(candidatos)
+    # Si la página lista varios locales con horarios distintos (cadenas), no se sabe cuál es: se descarta
+    return candidatos[0] if len(distintos) == 1 else None
+
+
+def procesar(d):
+    try:
+        return d, horario_de(bajar(d['web'])), None
+    except Exception as ex:
+        return d, None, str(ex)[:80]
+
+
+def main():
+    todo = '--todo' in sys.argv
+    lines, i, data = load_data()
+    objetivo = [d for d in data if d.get('web') and not SALTAR.search(d['web']) and d.get('e') != 'Cerrado definitivamente'
+                and (todo or not d.get('oh') or d.get('ohFuente') == 'web')]
+    print(f'{len(objetivo)} webs por revisar')
+    nuevos = cambiados = fallos = 0
+    hoy = datetime.date.today().isoformat()
+    with concurrent.futures.ThreadPoolExecutor(12) as ex:
+        for d, oh, err in ex.map(procesar, objetivo):
+            if err:
+                fallos += 1
+                continue
+            if not oh:
+                continue
+            if not d.get('oh'):
+                nuevos += 1
+            elif d['oh'] != oh:
+                cambiados += 1
+            else:
+                d['ohFecha'] = hoy
+                continue
+            print(f'  {d["n"]}: {oh}')
+            d['oh'] = oh
+            d['ohFuente'] = 'web'
+            d['ohFecha'] = hoy
+            d.pop('hours', None)
+    lines[i] = 'const DATA = ' + json.dumps(data, ensure_ascii=False) + ';'
+    (ROOT / 'index.html').write_text('\n'.join(lines), encoding='utf-8')
+    total = sum(1 for d in data if d.get('oh'))
+    print(f'{nuevos} horarios nuevos desde la web · {cambiados} actualizados · {fallos} webs sin respuesta · {total} sitios con horario')
+
+
+if __name__ == '__main__':
+    main()

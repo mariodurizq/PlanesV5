@@ -1,4 +1,4 @@
-# Cada miércoles: horarios de apertura desde OpenStreetMap (sin Google)
+# Cada miércoles: horarios de apertura desde OpenStreetMap y desde la web oficial de cada sitio (sin Google)
 name: Horarios semanales
 on:
   workflow_dispatch:
@@ -12,8 +12,8 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Ejecutar y guardar
-        run: tools/guardar.sh "Horarios actualizados desde OpenStreetMap" "python3 tools/horarios.py" index.html nuevos.json
+        run: tools/guardar.sh "Horarios actualizados (OpenStreetMap y webs oficiales)" "python3 tools/horarios.py || true; python3 tools/horarios_web.py" index.html nuevos.json

@@ -1799,10 +1799,11 @@ html .mr-sedes button:not(#_s):not(#_t):not(#_u){font-size:12px!important;paddin
 </style>
 <style id="renta-contraste">
 /* Contraste AA (4,5:1) en textos pequeños que no llegaban */
-#suggCount{color:#595959!important}
+#suggCount{color:#595959!important;opacity:1!important}
 html[data-theme="dark"] #suggCount{color:#b9a8ab!important}
 html[data-tint="crimson"] #suggCount{color:#f3d3d8!important}
-.rnt-siguenos > span,.rnt-siguenos > b{color:#5a5454!important}
+html[data-theme="dark"]:not([data-tint="crimson"]) .rnt-report-foot{color:#ff5a6e!important}
+.rnt-siguenos > span,.rnt-siguenos > b{color:#5a5454!important;opacity:1!important}
 html[data-theme="dark"] .rnt-siguenos > span,html[data-theme="dark"] .rnt-siguenos > b{color:#cfc6c6!important}
 html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],html[data-theme="dark"]:not([data-tint="crimson"]) button[data-go-tab]{color:#ff5a6e!important}
 </style>
@@ -8834,7 +8835,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v84';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v85';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

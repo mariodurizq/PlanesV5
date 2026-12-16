@@ -1821,7 +1821,7 @@ html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],ht
         <button type="button" class="header-shortcut plan-shortcut" id="openPlanLabBtn" aria-label="Abrir mi plan" title="Mi plan">＋ Mi plan <span id="planCountBadge">0</span></button>
         <button type="button" class="header-shortcut" id="headerCuentaBtn" hidden aria-label="Tu cuenta" title="Guarda tus sitios en tu cuenta de Google">👤 <span>Entrar</span></button>
         <button type="button" class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema">☼</button>
-        <div class="readout" id="clockReadout">MADRID<br><span class="dot" id="gpsDot"></span><span id="gpsTxt">SIN GPS</span></div>
+        <div class="readout" id="clockReadout">MADRID<br><span class="dot" id="gpsDot"></span><span id="gpsTxt"></span></div>
       </div>
     </div>
     <div class="tagline">// Planes con personalidad, lugares que merecen la pena y rutas hechas a tu medida</div>
@@ -1853,11 +1853,7 @@ html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],ht
     <label>Presupuesto<select id="matchBudget"><option value="any">Sin límite</option><option value="15">Hasta 15 €</option><option value="25">Hasta 25 €</option><option value="40">Hasta 40 €</option><option value="60">Hasta 60 €</option></select></label>
   </div>
   <div class="match-source-row"><span id="matchSourceStatus">Preparando recomendaciones del catálogo…</span><button type="button" class="radar-feature-secondary" id="matchApiSearch">↻ Buscar sitios nuevos</button><button type="button" class="radar-feature-secondary" id="matchApiChangeKey" hidden>⚙ Cambiar clave</button></div>
-  <div id="matchApiSetup" class="match-api-setup" hidden style="display:none">
-    <b>Conecta Google Places</b><p>Esta es una clave de Google Places, distinta de CARTO. Debe tener Places API (New) activada y facturación configurada. La clave no está escrita en este HTML: introdúcela aquí y se guardará en este navegador. Google la recibe cuando haces una búsqueda; limita su uso por HTTP referrer y por API en Google Cloud.</p>
-    <input id="matchApiKeyInput" type="password" autocomplete="off" placeholder="Clave de Google Places API">
-    <div class="match-api-actions"><button type="button" class="radar-feature-primary" id="matchSaveApiKey">Guardar clave en este navegador</button><a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Crear clave ↗</a></div>
-  </div>
+  <div id="matchApiSetup" hidden style="display:none"><input id="matchApiKeyInput" type="hidden"><button type="button" id="matchSaveApiKey" hidden></button></div>
   <div class="match-card-wrap" id="matchCardWrap">
     <div class="match-empty">Cargando tu primera tanda de sitios…</div>
   </div>
@@ -1996,8 +1992,8 @@ html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],ht
     </div>
     <button type="button" class="radar-feature-primary" id="radarCrewBuild">Proponer sitios para votar</button>
     <div id="radarCrewResults" class="radar-feature-output"></div>
-    <div class="radar-crew-actions"><button type="button" class="radar-feature-secondary" id="radarCrewShare">↗ Compartir resumen</button><button type="button" class="radar-feature-secondary" id="radarCrewReset">Reiniciar votos</button></div>
-    <p class="radar-feature-disclaimer">Los votos se guardan en este navegador. Esta versión no sincroniza votos en móviles distintos; para eso haría falta un backend compartido.</p>
+    <div class="radar-crew-actions"><button type="button" class="radar-feature-primary" id="radarCrewVivo">👥 Crear votación para el grupo</button><button type="button" class="radar-feature-secondary" id="radarCrewShare">↗ Compartir resumen</button><button type="button" class="radar-feature-secondary" id="radarCrewReset">Reiniciar votos</button></div>
+    <p class="radar-feature-disclaimer">Con «Crear votación para el grupo» cada amigo vota desde su móvil con el mismo enlace y todos veis el recuento en directo. Los botones 👍 de aquí solo cuentan en este dispositivo.</p>
   </div>
 </div>
 
@@ -2270,6 +2266,7 @@ html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],ht
       <select id="quickFilter" aria-label="Filtrar resultados">
         <option value="all">Todos los sitios</option>
         <option value="now">🟢 Abierto ahora</option>
+        <option value="at">🕒 Abierto a una hora…</option>
         <option value="indoor">🏠 A cubierto (si llueve)</option>
         <option value="outdoor">☀️ Al aire libre y terrazas</option>
         <option value="open">Abiertos según los datos</option>
@@ -2278,6 +2275,13 @@ html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],ht
         <option value="budget">Hasta 20 € aprox.</option>
       </select>
     </div>
+    <div class="oh-at-row" id="ohAtRow" hidden>
+      <span>Abierto el</span>
+      <select id="ohAtDay" aria-label="Día"><option value="1">lunes</option><option value="2">martes</option><option value="3">miércoles</option><option value="4">jueves</option><option value="5">viernes</option><option value="6">sábado</option><option value="0">domingo</option></select>
+      <span>a las</span>
+      <input id="ohAtTime" type="time" value="21:00" step="900" aria-label="Hora">
+    </div>
+    <p class="oh-at-note" id="ohAtNote" hidden></p>
   </div>
   <div class="map-shell" id="mapShell">
     <div class="map-topline map-topline-v9">
@@ -2401,7 +2405,7 @@ html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],ht
           <div class="lab-card"><h3>🗒️ Diario de descubrimientos</h3><p class="lab-muted">Guarda notas personales, marca sitios visitados y ponles una valoración privada. Todo se guarda en este navegador.</p><div class="lab-field"><label for="labJournalSearch">Buscar entre mis notas</label><input id="labJournalSearch" type="search" placeholder="Nombre del sitio…"></div><div id="labJournalList"></div><div class="lab-row" style="margin-top:10px"><button class="lab-secondary" id="labExportJournalBtn">Exportar diario (.json)</button><button class="lab-secondary" id="labImportBtn">Importar copia</button><input id="labImportFile" type="file" accept="application/json,.json" hidden></div></div>
         </section>
       </div>
-      <div class="lab-card"><h3>🧪 Checklist de prueba</h3><p class="lab-muted">Marca las funciones que has probado para no dejarte nada en la revisión.</p><div class="lab-grid" id="labChecklist"><label class="lab-check"><input type="checkbox" data-test="filters"> Categorías, búsqueda y filtros</label><label class="lab-check"><input type="checkbox" data-test="gps"> GPS / radio</label><label class="lab-check"><input type="checkbox" data-test="map"> Mapa, marcadores y ficha</label><label class="lab-check"><input type="checkbox" data-test="photos"> Fotos candidatas y enlaces de fuente</label><label class="lab-check"><input type="checkbox" data-test="favorites"> Favoritos tras recargar</label><label class="lab-check"><input type="checkbox" data-test="itinerary"> Itinerario, orden y presupuesto</label><label class="lab-check"><input type="checkbox" data-test="share"> Compartir / calendario</label><label class="lab-check"><input type="checkbox" data-test="backup"> Exportar e importar datos</label></div><div class="lab-row" style="margin-top:13px"><button class="lab-secondary" id="labResetChecklistBtn">Reiniciar checklist</button><span class="lab-muted" id="labChecklistProgress" style="margin:0"></span></div></div>
+      <div class="lab-card" hidden style="display:none"><h3>🧪 Checklist de prueba</h3><p class="lab-muted">Marca las funciones que has probado para no dejarte nada en la revisión.</p><div class="lab-grid" id="labChecklist"><label class="lab-check"><input type="checkbox" data-test="filters"> Categorías, búsqueda y filtros</label><label class="lab-check"><input type="checkbox" data-test="gps"> GPS / radio</label><label class="lab-check"><input type="checkbox" data-test="map"> Mapa, marcadores y ficha</label><label class="lab-check"><input type="checkbox" data-test="photos"> Fotos candidatas y enlaces de fuente</label><label class="lab-check"><input type="checkbox" data-test="favorites"> Favoritos tras recargar</label><label class="lab-check"><input type="checkbox" data-test="itinerary"> Itinerario, orden y presupuesto</label><label class="lab-check"><input type="checkbox" data-test="share"> Compartir / calendario</label><label class="lab-check"><input type="checkbox" data-test="backup"> Exportar e importar datos</label></div><div class="lab-row" style="margin-top:13px"><button class="lab-secondary" id="labResetChecklistBtn">Reiniciar checklist</button><span class="lab-muted" id="labChecklistProgress" style="margin:0"></span></div></div>
       <p class="lab-muted" style="margin:0">Nota: los datos personales de este laboratorio se guardan localmente en el navegador. Las fichas, coordenadas, precios y fotografías del catálogo pueden ser orientativos; compruébalos antes de salir.</p>
     </div>
   </div>
@@ -3137,6 +3141,7 @@ function getFiltered(){
   list = quickFilterBy==='closed' ? list.filter(d=>d.e==='Cerrado definitivamente') : list.filter(d=>d.e!=='Cerrado definitivamente');
   if(quickFilterBy==='open') list = list.filter(d=>d.e==='Abierto');
   if(quickFilterBy==='now') list = list.filter(d=>typeof radarOpenNow==='function' && radarOpenNow(d)===true);
+  if(quickFilterBy==='at' && window.rentaOhAt) list = list.filter(d=>window.rentaOhAt.filtra(d));
   if(quickFilterBy==='indoor') list = list.filter(d=>!rentaOutdoor(d));
   if(quickFilterBy==='outdoor') list = list.filter(d=>rentaOutdoor(d));
   if(quickFilterBy==='top') list = list.filter(d=>Number(d.v||0)>=4.5);
@@ -3269,6 +3274,7 @@ function renderResults(){
       </div>
       <div class="expand-content">
         <div>${statusLabel(d.e)}${d.z ? ' · '+d.z : ''}</div>
+        ${window.rentaHorarioHtml ? window.rentaHorarioHtml(d) : ''}
         ${d.t ? `<div style="margin-top:6px;">📞 <a class="tel" href="tel:${d.t.replace(/[^0-9+]/g,'')}">${d.t}</a></div>` : ''}
         ${d.no ? `<div class="notewarn">ℹ️ ${d.no}</div>` : ''}
         <a class="photo-link" href="${links.gmapsView}" target="_blank" rel="noopener">📸 Ver fotos reales y ficha del lugar ↗</a>
@@ -7461,7 +7467,7 @@ renderResults();
   const mapUrl=d=>d.googleMapsUri||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.n+' '+(d.address||d.z||'Madrid'))}`;
   const priceLabel=d=>d.p?`€${d.p}`:(d.priceLevel?d.priceLevel.replace('PRICE_LEVEL_','').replaceAll('_',' ').toLowerCase():'Precio sin confirmar');
   const voteCount=()=>Object.keys(matchState.votes||{}).length;
-  function persistMatch(){safeWrite(MATCH_KEY,matchState);$('matchLearnedCount').textContent=String(voteCount());}
+  function persistMatch(){safeWrite(MATCH_KEY,matchState);$('matchLearnedCount').textContent=String(voteCount());$('matchLearnedCount').parentElement.style.display=voteCount()?'':'none';}
   function showMatchEmpty(msg){$('matchCardWrap').innerHTML=`<div class="match-empty">${esc(msg)}</div>`;currentMatch=null;}
   function nextLocalMatch(){
     const pool=matchPool();
@@ -7544,7 +7550,7 @@ renderResults();
     const likeSet=new Set(matchState.likes),liked=allVenues().filter(d=>likeSet.has(d.n)),counts={};liked.forEach(d=>counts[type(d)]=(counts[type(d)]||0)+1);
     const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
     el.textContent=liked.length?`${liked.length} sitios te gustan. Tu tendencia principal: ${({food:'gastronomía',drinks:'bares y copas',coffee:'cafés y brunch',fun:'ocio',rooftop:'terrazas y rooftops'}[top?.[0]]||'variado')}.`:'Vota en Match para que Me Renta Mazo aprenda tus preferencias.';
-    $('matchLearnedCount').textContent=String(voteCount());
+    $('matchLearnedCount').textContent=String(voteCount());$('matchLearnedCount').parentElement.style.display=voteCount()?'':'none';
   }
   async function searchGoogleNewPlaces(){
     const cat=$('matchCategory').value,zone=$('matchZone').value.trim();
@@ -8113,6 +8119,7 @@ new MutationObserver(()=>{try{if(typeof setMapStyle==='function'&&typeof radarMa
       const names=[...new Set((pdRun._items||[]).map(d=>d.n))].slice(0,10);
       if(names.length<2){toast('Necesito al menos 2 opciones');return;}
       const t=document.getElementById('pideText').value.trim()||'¿Dónde vamos?';
+      if(window.rentaVotoVivo){window.rentaVotoVivo.crear(t,names);return;}
       const id=Date.now().toString(36);
       const v=readVotes();v[id]={t,names,res:{}};saveVotes(v);
       const url=`${base()}?votar=${enc({id,t,names})}`;
@@ -8169,6 +8176,138 @@ new MutationObserver(()=>{try{if(typeof setMapStyle==='function'&&typeof radarMa
 
   // Compartir un sitio concreto desde su ficha del mapa
   window.rentaShareSite=n=>share(n,`Mira este sitio: ${n}`,`${base()}?sitio=${encodeURIComponent(n)}`);
+})();
+</script>
+<style id="renta-voto-vivo-css">
+#rentaVivoOv{z-index:2147483100}
+.vv-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#5f6661);margin:-4px 0 8px}
+.vv-live i{width:8px;height:8px;border-radius:50%;background:#1f9d55;animation:vvp 1.6s infinite}
+@keyframes vvp{0%,100%{opacity:1}50%{opacity:.3}}
+.vv-count{margin-left:auto;font-weight:700;font-size:13px;white-space:nowrap;padding-left:8px}
+.vv-link{display:block;word-break:break-all;font-size:13px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.12);margin:8px 0}
+.vv-mine{margin:10px 0 0}.vv-mine button{display:block;width:100%;text-align:left;margin-top:6px}
+</style>
+<script id="renta-voto-vivo">
+// Votación en grupo en directo: todos votan en el mismo enlace y ven el recuento al momento.
+// Firestore (plan gratuito) por REST, sin cuentas ni claves. Reglas en firestore.rules (colección «votaciones»).
+(function(){
+  const P='https://firestore.googleapis.com/v1/projects/me-renta-mazo/databases/(default)/documents';
+  const MIS='renta-votos-vivos-v1', NOMBRE='renta-mi-nombre';
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const lee=()=>{try{return JSON.parse(localStorage.getItem(MIS)||'{}')}catch(e){return {}}};
+  const guarda=v=>{try{localStorage.setItem(MIS,JSON.stringify(v))}catch(e){}};
+  const rid=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
+  const S=v=>({stringValue:String(v)}), A=arr=>({arrayValue:{values:arr}});
+  const ahora=()=>({timestampValue:new Date().toISOString()});
+  const base='https://merentamazo.com/';
+  const enlace=id=>`${base}?v=${id}`;
+  const find=n=>(typeof DATA!=='undefined'?DATA:[]).find(d=>d.n===n)||{};
+  const gmaps=n=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(n+' '+(find(n).z||'Madrid'))}`;
+  function toast(t){const el=document.createElement('div');el.className='renta-toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),2200);}
+  let timer=null, cierre=0;
+  function ov(html){
+    let o=document.getElementById('rentaVivoOv');
+    if(!o){o=document.createElement('div');o.id='rentaVivoOv';o.className='vote-overlay';document.body.appendChild(o);
+      o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-vv-close]')){o.remove();clearInterval(timer);}});}
+    o.innerHTML=`<div class="vote-dialog" role="dialog" aria-modal="true"><button type="button" class="vote-close" data-vv-close aria-label="Cerrar">×</button>${html}</div>`;
+    return o;
+  }
+  async function api(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
+  async function leer(id){const f=(await api(`${P}/votaciones/${id}`)).fields;return {id,t:f.t.stringValue,names:((f.names.arrayValue||{}).values||[]).map(x=>x.stringValue)};}
+  async function votos(id){const j=await api(`${P}/votaciones/${id}/votos?pageSize=300`);
+    return (j.documents||[]).map(d=>({vid:d.name.split('/').pop(),who:d.fields.who.stringValue,v:((d.fields.v.arrayValue||{}).values||[]).map(x=>+x.integerValue)}));}
+
+  async function crear(t,names){
+    names=[...new Set(names)].slice(0,10).map(n=>String(n).slice(0,90));
+    t=String(t||'¿Dónde vamos?').slice(0,80);
+    if(names.length<2){toast('Necesito al menos 2 opciones');return;}
+    ov('<h3>👥 Creando la votación…</h3>');
+    const id=rid(14);
+    try{
+      await api(`${P}/votaciones?documentId=${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{t:S(t),names:A(names.map(S)),creado:ahora()}})});
+    }catch(e){ov(`<h3>No se pudo crear</h3><p>Parece que no hay conexión. Inténtalo de nuevo en un momento.</p>`);return;}
+    const m=lee();m[id]={t,mia:true,ts:Date.now()};guarda(m);
+    try{window.goatcounter&&goatcounter.count({path:'votacion-creada',event:true});}catch(e){}
+    const url=enlace(id);
+    ov(`<h3>👥 Votación lista</h3><p>Manda el enlace al grupo. Cada uno marca lo que le apetece y <b>todos veis el recuento en directo</b>, sin instalar nada.</p>
+      <span class="vv-link">${esc(url)}</span>
+      <div class="vote-actions"><a class="vote-btn primary" href="https://wa.me/?text=${encodeURIComponent(t+' 🗳 Vota aquí: '+url)}" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>
+      <button class="vote-btn" data-vv-copy="${esc(url)}">🔗 Copiar enlace</button><button class="vote-btn" data-vv-open="${id}">🗳 Votar yo</button></div>`);
+  }
+
+  async function abrir(id,soloResultados){
+    ov('<h3>🗳 Cargando la votación…</h3>');
+    let p,vs;
+    try{[p,vs]=await Promise.all([leer(id),votos(id)]);}catch(e){ov('<h3>Votación no encontrada</h3><p>El enlace no es válido o no hay conexión.</p>');return;}
+    const m=lee(); m[id]=Object.assign({ts:Date.now()},m[id]||{},{t:p.t}); if(!m[id].vid)m[id].vid=rid(16); guarda(m);
+    const yo=vs.find(x=>x.vid===m[id].vid);
+    if(soloResultados||yo) return resultados(p,vs);
+    papeleta(p,vs,null);
+  }
+  function cuenta(p,vs){return p.names.map((n,i)=>({n,i,c:vs.filter(x=>x.v.includes(i)).length,who:vs.filter(x=>x.v.includes(i)).map(x=>x.who)}));}
+  function papeleta(p,vs,mio){
+    clearInterval(timer);
+    const c=cuenta(p,vs);
+    let nombre='';try{nombre=localStorage.getItem(NOMBRE)||''}catch(e){}
+    const o=ov(`<h3>🗳 ${esc(p.t)}</h3><p>Marca todos los sitios que te apetezcan. ${vs.length?`Ya ha${vs.length===1?'':'n'} votado ${vs.length}.`:'Eres el primero en votar.'}</p>
+      <input class="vote-name" id="vvName" placeholder="Tu nombre" maxlength="24" value="${esc(nombre)}">
+      <div class="vote-list">${c.map(x=>{const d=find(x.n),on=mio&&mio.includes(x.i);return `<label class="vote-item ${on?'on':''}"><input type="checkbox" data-vv-i="${x.i}" ${on?'checked':''}><span class="vote-main"><b>${esc(x.n)}</b><small>${esc([d.cd||d.cm,d.z,d.p?d.p+' €':''].filter(Boolean).join(' · '))}</small></span><span class="vv-count">${x.c?x.c+' 👍':''}</span><a href="${gmaps(x.n)}" target="_blank" rel="noopener" class="vote-map">Maps ↗</a></label>`;}).join('')}</div>
+      <div class="vote-actions"><button class="vote-btn primary" id="vvSend">✓ Votar</button>${vs.length?'<button class="vote-btn" data-vv-res>📊 Ver resultados</button>':''}</div>`);
+    o.querySelectorAll('[data-vv-i]').forEach(x=>x.addEventListener('change',()=>x.closest('.vote-item').classList.toggle('on',x.checked)));
+    o.querySelector('[data-vv-res]')?.addEventListener('click',()=>resultados(p,vs));
+    o.querySelector('#vvSend').addEventListener('click',async ev=>{
+      const v=[...o.querySelectorAll('[data-vv-i]:checked')].map(x=>+x.dataset.vvI);
+      if(!v.length){toast('Marca al menos un sitio');return;}
+      const who=(o.querySelector('#vvName').value.trim()||'Anónimo').slice(0,24);
+      try{localStorage.setItem(NOMBRE,who)}catch(e){}
+      ev.target.disabled=true;ev.target.textContent='Enviando…';
+      const m=lee();const vid=m[p.id].vid;
+      try{
+        await api(`${P}/votaciones/${p.id}/votos/${vid}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{who:S(who),v:A(v.map(i=>({integerValue:String(i)}))),en:ahora()}})});
+      }catch(e){ev.target.disabled=false;ev.target.textContent='✓ Votar';toast('No se pudo enviar. ¿Hay conexión?');return;}
+      try{window.goatcounter&&goatcounter.count({path:'votacion-voto',event:true});}catch(e){}
+      resultados(p,await votos(p.id).catch(()=>vs.filter(x=>x.vid!==vid).concat([{vid,who,v}])));
+    });
+  }
+  function resultados(p,vs){
+    const pinta=vs=>{
+      const c=cuenta(p,vs).sort((a,b)=>b.c-a.c), max=Math.max(1,...c.map(x=>x.c)), gana=c[0]&&c[0].c&&(!c[1]||c[1].c<c[0].c)?c[0]:null;
+      const empate=c[0]&&c[0].c&&c[1]&&c[1].c===c[0].c;
+      return `<h3>📊 ${esc(p.t)}</h3><span class="vv-live"><i></i>En directo · ${vs.length} voto${vs.length===1?'':'s'}${vs.length?': '+esc(vs.map(x=>x.who).join(', ')):''}</span>
+        <div class="vote-results">${c.map((x,i)=>`<div class="vote-row ${gana&&i===0?'win':''}"><div class="vote-row-top"><b>${gana&&i===0?'🏆 ':''}${esc(x.n)}</b><span>${x.c}</span></div><div class="vote-bar"><i style="width:${x.c/max*100}%"></i></div><small>${esc(x.who.join(', '))}</small></div>`).join('')}</div>
+        ${empate?'<p>Hay empate arriba: que alguien más vote para desempatar 😉</p>':''}
+        <div class="vote-actions">${gana?`<a class="vote-btn primary" href="${gmaps(gana.n)}" target="_blank" rel="noopener">📍 Ir a ${esc(gana.n)}</a><a class="vote-btn" href="https://wa.me/?text=${encodeURIComponent('🏆 Ganó «'+gana.n+'» ('+gana.c+' votos). ¡Nos vemos allí! '+gmaps(gana.n))}" target="_blank" rel="noopener">💬 Avisar al grupo</a>`:''}
+        <button class="vote-btn" data-vv-edit>✏️ Cambiar mi voto</button><button class="vote-btn" data-vv-copy="${esc(enlace(p.id))}">🔗 Copiar enlace</button></div>`;
+    };
+    const o=ov(pinta(vs));
+    const enlaza=(vs)=>{o.querySelector('[data-vv-edit]')?.addEventListener('click',()=>{const yo=vs.find(x=>x.vid===lee()[p.id].vid);papeleta(p,vs,yo?yo.v:null);});};
+    enlaza(vs);
+    clearInterval(timer); cierre=Date.now()+15*60e3;
+    timer=setInterval(async()=>{
+      if(!document.getElementById('rentaVivoOv')||Date.now()>cierre||document.hidden){if(Date.now()>cierre||!document.getElementById('rentaVivoOv'))clearInterval(timer);return;}
+      try{const nv=await votos(p.id);if(nv.length!==vs.length||JSON.stringify(nv)!==JSON.stringify(vs)){vs=nv;const d=o.querySelector('.vote-dialog');d.innerHTML='<button type="button" class="vote-close" data-vv-close aria-label="Cerrar">×</button>'+pinta(vs);enlaza(vs);}}catch(e){}
+    },8000);
+  }
+
+  document.addEventListener('click',e=>{
+    const c=e.target.closest('[data-vv-copy]');if(c){navigator.clipboard?.writeText(c.dataset.vvCopy).then(()=>toast('Enlace copiado ✓'),()=>prompt('Copia este enlace:',c.dataset.vvCopy));}
+    const a=e.target.closest('[data-vv-open]');if(a)abrir(a.dataset.vvOpen);
+    const r=e.target.closest('[data-vv-results]');if(r)abrir(r.dataset.vvResults,true);
+    if(e.target.closest('#radarCrewVivo')){
+      const names=[...document.querySelectorAll('#radarCrewResults [data-crew-vote]')].map(b=>b.dataset.crewVote);
+      crear(document.getElementById('radarCrewName')?.value.trim()||'¿Dónde vamos?',names);
+    }
+  });
+  window.rentaVotoVivo={crear,abrir};
+
+  window.addEventListener('load',()=>setTimeout(()=>{
+    const q=new URLSearchParams(location.search), id=q.get('v');
+    if(id&&/^[a-z0-9]{12,32}$/.test(id)){history.replaceState(null,'',location.pathname);abrir(id);}
+    const m=lee(), ids=Object.keys(m).sort((a,b)=>(m[b].ts||0)-(m[a].ts||0)).slice(0,3);
+    const box=document.getElementById('pideBox');
+    if(ids.length&&box&&!document.getElementById('misVotosVivos'))
+      box.insertAdjacentHTML('beforeend',`<div id="misVotosVivos" class="my-votes vv-mine"><b>👥 Tus votaciones</b>${ids.map(id=>`<button class="ghostBtn" data-vv-results="${id}">${esc(m[id].t||'Votación')}</button>`).join('')}</div>`);
+  },450));
 })();
 </script>
 <script id="renta-tiempo">
@@ -8540,7 +8679,7 @@ html body header.top .header-tools #clockReadout,html body header.top .tagline,h
   });
   // Abrir en Pídeme salvo que el enlace pida otra cosa (sitio compartido, votación…)
   const q=new URLSearchParams(location.search);
-  if(!['sitio','votar','voto','tab'].some(k=>q.has(k)) && typeof switchTab==='function'){ try{ switchTab('pide'); window.scrollTo(0,0); }catch(e){} }
+  if(!['sitio','votar','voto','tab','v'].some(k=>q.has(k)) && typeof switchTab==='function'){ try{ switchTab('pide'); window.scrollTo(0,0); }catch(e){} }
 })();
 </script>
 <script type="module" id="renta-cuenta">
@@ -8835,7 +8974,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v85';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v86';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -9191,5 +9330,82 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 })();
 </script>
 
+<style id="renta-horarios-css">
+.oh-at-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 0 0;font-size:14px}
+.oh-at-row select,.oh-at-row input{font:inherit;padding:6px 8px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:var(--ink,#111)}
+.oh-at-note{margin:6px 0 0;font-size:12.5px;line-height:1.35;color:var(--muted,#5f6661)}
+.oh-line{margin-top:6px;font-size:13.5px;line-height:1.45}
+.oh-line .oh-si{color:#13803f}.oh-line .oh-no{color:#b3261e}
+html[data-theme="dark"] .oh-line .oh-si{color:#5fd38d}html[data-theme="dark"] .oh-line .oh-no{color:#ff8a80}
+.oh-det{margin-top:2px}.oh-det summary{cursor:pointer;text-decoration:underline;font-size:12.5px;width:max-content}
+.oh-tab{border-collapse:collapse;margin:4px 0 2px;font-size:12.5px}.oh-tab td{padding:1px 10px 1px 0}.oh-tab tr.hoy td{font-weight:700}
+.oh-line small{display:block;font-size:11.5px;color:var(--muted,#5f6661)}
+</style>
+<script id="renta-horarios">
+(function(){
+  const DN=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const ORDEN=[1,2,3,4,5,6,0];
+  const hm=(h,m)=>String(h).padStart(2,'0')+':'+String(m||0).padStart(2,'0');
+  function periods(d){
+    if(d.hours) return d.hours;
+    const raw=d.oh||(d.osmTags&&d.osmTags.opening_hours);
+    if(!raw||!window.RentaFreeSearch) return null;
+    const p=RentaFreeSearch.parseOsmHours(raw); if(p) d.hours=p; return p;
+  }
+  // true/false según su horario; null si no hay horario publicado
+  function openAt(d,day,t){
+    const ps=periods(d); if(!ps||!ps.length) return null;
+    const prev=(day+6)%7;
+    for(const p of ps){
+      if(!p.open) continue;
+      const o=p.open.hour*60+(p.open.minute||0);
+      const cd=p.close?p.close.day:p.open.day, c=p.close?p.close.hour*60+(p.close.minute||0):1440;
+      if(p.open.day===day && (cd===day ? (t>=o&&t<c) : t>=o)) return true;
+      if(p.open.day===prev && cd===day && t<c) return true;
+    }
+    return false;
+  }
+  function franjas(d,day){
+    const ps=periods(d)||[];
+    return ps.filter(p=>p.open&&p.open.day===day).sort((a,b)=>(a.open.hour*60+a.open.minute)-(b.open.hour*60+b.open.minute))
+      .map(p=>hm(p.open.hour,p.open.minute)+'–'+(p.close?hm(p.close.hour,p.close.minute):'24:00')).join(', ');
+  }
+  function fecha(iso){ if(!iso) return ''; const [y,m,dd]=iso.split('-'); return `${+dd}/${+m}/${y}`; }
+  window.rentaHorarioHtml=function(d){
+    const ps=periods(d); if(!ps||!ps.length) return '';
+    const now=new Date(), day=now.getDay(), t=now.getHours()*60+now.getMinutes();
+    const ab=openAt(d,day,t), hoy=franjas(d,day);
+    const filas=ORDEN.map(k=>`<tr${k===day?' class="hoy"':''}><td>${DN[k]}</td><td>${franjas(d,k)||'cerrado'}</td></tr>`).join('');
+    const fuente=d.ohFuente==='web'?'su web oficial':'OpenStreetMap';
+    return `<div class="oh-line">🕒 <b class="${ab?'oh-si':'oh-no'}">${ab?'Abierto ahora':'Cerrado ahora'}</b> · hoy ${hoy||'cerrado'}
+      <details class="oh-det"><summary>Ver horario de la semana</summary><table class="oh-tab">${filas}</table></details>
+      <small>Según ${fuente}${d.ohFecha?' (revisado el '+fecha(d.ohFecha)+')':''}. Festivos y cambios puntuales pueden variar: confírmalo antes de ir.</small></div>`;
+  };
+  const st={day:new Date().getDay(),min:21*60};
+  window.rentaOhAt={filtra:d=>openAt(d,st.day,st.min)===true, openAt};
+  function nota(){
+    const f=document.getElementById('quickFilter'), row=document.getElementById('ohAtRow'), n=document.getElementById('ohAtNote');
+    if(!f||!row||!n) return;
+    const v=f.value; row.hidden=v!=='at';
+    if(v==='now'||v==='at'){
+      const vivos=(typeof DATA!=='undefined'?DATA:[]).filter(d=>d.e!=='Cerrado definitivamente');
+      const con=vivos.filter(d=>{const p=periods(d);return p&&p.length;}).length;
+      n.hidden=false;
+      n.textContent=`Solo salen los sitios con horario publicado (${con} de ${vivos.length}). El resto puede estar abierto: míralo en su ficha.`;
+    } else n.hidden=true;
+  }
+  function init(){
+    const f=document.getElementById('quickFilter'); if(!f) return;
+    const dSel=document.getElementById('ohAtDay'), tIn=document.getElementById('ohAtTime');
+    dSel.value=String(st.day);
+    const upd=()=>{ st.day=+dSel.value; const [h,m]=(tIn.value||'21:00').split(':'); st.min=(+h)*60+(+m||0); if(typeof visibleCount!=='undefined') visibleCount=10; if(typeof renderResults==='function') renderResults(); };
+    dSel.addEventListener('change',upd); tIn.addEventListener('change',upd);
+    f.addEventListener('change',nota);
+    document.getElementById('openNowBtn')?.addEventListener('click',()=>setTimeout(nota,0));
+    nota();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+</script>
 </body>
 </html>

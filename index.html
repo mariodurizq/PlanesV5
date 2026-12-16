@@ -3256,7 +3256,7 @@ function renderResults(){
     const distTxt = d._dist!=null ? d._dist.toFixed(1)+' km' : (d.z || '—');
     const links = mapLinks(d.n, d.z);
     div.innerHTML = `
-      <div class="venue-photo" style="background-image:linear-gradient(180deg,transparent 40%,rgba(5,10,18,.52)),url('${String(d.photo||venuePhoto(d.cm)).replace(/'/g,'%27')}')">
+      <div class="venue-photo" data-foto="${encodeURIComponent(d.n)}" style="background-image:linear-gradient(180deg,transparent 40%,rgba(5,10,18,.52)),url('${String(d.photo||venuePhoto(d.cm)).replace(/'/g,'%27')}')">
         <span class="photo-category">${CAT_ICONS[d.cm]||'✦'} ${rentaCatTexto(d)}</span>
         <span class="photo-note">Imagen orientativa</span>
         ${rentaSellos(d)[0]!=='sel' ? `<span class="photo-rating sello-photo${d.mr?' is-mr':''}">${d.mr?RENTA_MR_IMG+' Renta mazo':rentaSellosText(d,1)}</span>` : ''}
@@ -3358,7 +3358,7 @@ function renderResults(){
       div.style.borderStyle = 'dashed';
       const links = mapLinks(s.n, s.z);
       div.innerHTML = `
-        <div class="venue-photo" style="background-image:linear-gradient(180deg,transparent 40%,rgba(5,10,18,.52)),url('${String(s.photo||venuePhoto(s.cm)).replace(/'/g,'%27')}')">
+        <div class="venue-photo" data-foto="${encodeURIComponent(s.n)}" style="background-image:linear-gradient(180deg,transparent 40%,rgba(5,10,18,.52)),url('${String(s.photo||venuePhoto(s.cm)).replace(/'/g,'%27')}')">
           <span class="photo-category">${CAT_ICONS[s.cm]||'✦'} ${rentaCatTexto(s)}</span>
           <span class="photo-note">Imagen orientativa</span>
           <span class="photo-rating">NUEVA SUGERENCIA</span>
@@ -8975,7 +8975,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v87';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v88';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -9495,6 +9495,67 @@ html.v2 .card,html.v2 .aiBox,html.v2 .radar-lab-launcher{border-radius:24px}
     if(!['sitio','votar','voto','tab','v','pide'].some(k=>q.has(k)) && typeof switchTab==='function'){try{switchTab('match');window.scrollTo(0,0);}catch(e){}}
   }
   if(document.readyState==='complete') setTimeout(arranca,50); else window.addEventListener('load',()=>setTimeout(arranca,60));
+})();
+</script>
+<style id="renta-galeria-css">
+[data-foto],.match-place-photo{cursor:zoom-in}
+.rg-ov{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.94);display:flex;flex-direction:column;color:#fff}
+.rg-top{display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px 8px}
+.rg-top b{flex:1;font-size:16px;line-height:1.2}
+.rg-x{background:rgba(255,255,255,.14);border:0;color:#fff;width:40px;height:40px;border-radius:50%;font-size:22px;cursor:pointer}
+.rg-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.rg-track::-webkit-scrollbar{display:none}
+.rg-track figure{flex:0 0 100%;scroll-snap-align:center;margin:0;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.rg-track img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.rg-dots{display:flex;justify-content:center;gap:6px;padding:8px}
+.rg-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.35)}.rg-dots i.on{background:#fff}
+.rg-pie{padding:6px 16px max(16px,env(safe-area-inset-bottom));display:grid;gap:8px;text-align:center}
+.rg-pie small{color:rgba(255,255,255,.7);font-size:12px}.rg-pie small a{color:inherit}
+.rg-maps{display:block;background:#fff;color:#111;text-decoration:none;font-weight:800;padding:13px;border-radius:14px}
+.rg-vacio{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:rgba(255,255,255,.8);line-height:1.5}
+</style>
+<script id="renta-galeria">
+// Al pulsar la foto de un sitio: galería con fotos reales de su propia web (fotos.json, lo genera tools/galeria.py)
+// y un botón para ver muchas más en Google Maps (fotos de clientes). Sin Google API, sin coste.
+(function(){
+  let cache=null;
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const carga=()=>cache||(cache=fetch('fotos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})));
+  const dom=w=>{try{return new URL(/^https?:/.test(w)?w:'https://'+w).hostname.replace(/^www\./,'')}catch(e){return ''}};
+  async function abre(nombre){
+    const d=(typeof DATA!=='undefined'?DATA:[]).find(x=>x.n===nombre)||{n:nombre};
+    const maps=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.n+' '+(d.addr||d.z||'Madrid'))}`;
+    const ov=document.createElement('div');ov.className='rg-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+    ov.innerHTML=`<div class="rg-top"><b>${esc(d.n)}</b><button class="rg-x" aria-label="Cerrar">×</button></div><div class="rg-vacio">Cargando fotos…</div>`;
+    document.body.appendChild(ov);document.body.style.overflow='hidden';
+    const cierra=()=>{ov.remove();document.body.style.overflow='';document.removeEventListener('keydown',tecla);};
+    const tecla=e=>{if(e.key==='Escape')cierra();};document.addEventListener('keydown',tecla);
+    ov.addEventListener('click',e=>{if(e.target.closest('.rg-x')||e.target===ov)cierra();});
+    const g=(await carga())[d.n];
+    let fotos=g?g.f.slice():[];
+    if(!fotos.length&&d.photo)fotos=[d.photo];
+    const fuente=g?g.w:(d.photo?d.web:'');
+    const cuerpo=fotos.length
+      ?`<div class="rg-track">${fotos.map((u,i)=>`<figure><img src="${esc(u)}" alt="Foto ${i+1} de ${esc(d.n)}" loading="${i<2?'eager':'lazy'}" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()"></figure>`).join('')}</div>${fotos.length>1?`<div class="rg-dots">${fotos.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}`
+      :`<div class="rg-vacio">Aún no tengo fotos de su web.<br>En Google Maps puedes ver las que suben los clientes.</div>`;
+    ov.innerHTML=`<div class="rg-top"><b>${esc(d.n)}</b><button class="rg-x" aria-label="Cerrar">×</button></div>${cuerpo}
+      <div class="rg-pie">${fotos.length&&fuente?`<small>Fotos de su web oficial · <a href="${esc(/^https?:/.test(fuente)?fuente:'https://'+fuente)}" target="_blank" rel="noopener">${esc(dom(fuente))} ↗</a></small>`:''}
+      <a class="rg-maps" href="${maps}" target="_blank" rel="noopener">📸 Ver más fotos en Google Maps ↗</a></div>`;
+    const tr=ov.querySelector('.rg-track'),dots=ov.querySelectorAll('.rg-dots i');
+    if(tr&&dots.length)tr.addEventListener('scroll',()=>{const k=Math.round(tr.scrollLeft/tr.clientWidth);dots.forEach((x,i)=>x.classList.toggle('on',i===k));},{passive:true});
+    try{window.goatcounter&&goatcounter.count({path:'galeria-fotos',event:true});}catch(e){}
+  }
+  let x0=0,y0=0;  // si el dedo se ha movido (deslizar en Descubre), no es un toque
+  document.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY;},true);
+  document.addEventListener('click',e=>{
+    if(e.target.closest('button,a,.favorite-toggle,.match-photo-rating'))return;
+    if(Math.hypot(e.clientX-x0,e.clientY-y0)>10)return;
+    const v=e.target.closest('[data-foto]');
+    if(v){e.stopPropagation();abre(decodeURIComponent(v.dataset.foto));return;}
+    const m=e.target.closest('.match-place-photo');
+    if(m){const c=m.closest('[data-name]');if(c){e.stopPropagation();abre(c.dataset.name);}}
+  },true);
+  window.rentaGaleria=abre;
 })();
 </script>
 </body>

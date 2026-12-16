@@ -7,6 +7,7 @@
 window.rentaLimpio=function L(v,k){if(typeof v==='string'){if(/^(url|web|link|href|photo|img|foto|image|imagen)$/i.test(k||''))return /^https?:\/\//i.test(v.trim())?v.trim().replace(/["'<>\s]/g,encodeURIComponent):'';return v.replace(/[<>]/g,'').replace(/"/g,'”').replace(/'/g,'’').replace(/`/g,'´');}if(Array.isArray(v))return v.map(x=>L(x,k));if(v&&typeof v==='object'){const o={};for(const kk in v)o[kk]=L(v[kk],kk);return o;}return v;};
 </script>
 <script>window.RENTA_NATIVO=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());if(window.RENTA_NATIVO)document.documentElement.classList.add('es-app');</script>
+<script>try{var q2=new URLSearchParams(location.search).get('v2');if(q2==='1')localStorage.setItem('renta-v2','1');if(q2==='0')localStorage.removeItem('renta-v2');if(localStorage.getItem('renta-v2')==='1')document.documentElement.classList.add('v2');}catch(e){}</script>
 <script>try{var t=localStorage.getItem("radar-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;if(t==="crimson"){document.documentElement.dataset.theme="dark";document.documentElement.dataset.tint="crimson";}}catch(e){}</script>
 <meta charset="UTF-8">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Me Renta Mazo"><meta property="og:title" content="Me Renta Mazo · Planes en Madrid"><meta property="og:description" content="Restaurantes, ocio y planes en Madrid que de verdad rentan: mapa, planes al momento y los sitios que rentan."><meta property="og:url" content="https://merentamazo.com/"><meta property="og:image" content="https://merentamazo.com/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Me Renta Mazo: restaurantes, ocio y planes en Madrid"><meta property="og:locale" content="es_ES"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://merentamazo.com/og-image.jpg">
@@ -8679,7 +8680,7 @@ html body header.top .header-tools #clockReadout,html body header.top .tagline,h
   });
   // Abrir en Pídeme salvo que el enlace pida otra cosa (sitio compartido, votación…)
   const q=new URLSearchParams(location.search);
-  if(!['sitio','votar','voto','tab','v'].some(k=>q.has(k)) && typeof switchTab==='function'){ try{ switchTab('pide'); window.scrollTo(0,0); }catch(e){} }
+  if(!document.documentElement.classList.contains('v2') && !['sitio','votar','voto','tab','v'].some(k=>q.has(k)) && typeof switchTab==='function'){ try{ switchTab('pide'); window.scrollTo(0,0); }catch(e){} }
 })();
 </script>
 <script type="module" id="renta-cuenta">
@@ -8974,7 +8975,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v86';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v87';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -9405,6 +9406,95 @@ html[data-theme="dark"] .oh-line .oh-si{color:#5fd38d}html[data-theme="dark"] .o
     nota();
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+</script>
+<style id="renta-arreglos-globales">
+/* Bloques de Explorar que se colaban en otras pestañas (especificidad alta a propósito: hay reglas con :not(#…) que lo pisaban) */
+html body:not([data-tab="guiado"]):not([data-tab="directo"]) #exploreAyuda:not(#_a):not(#_b):not(#_c):not(#_d),
+html body:not([data-tab="guiado"]):not([data-tab="directo"]) #toggleSuggested:not(#_a):not(#_b):not(#_c):not(#_d),
+html body:not([data-tab="guiado"]):not([data-tab="directo"]) #loadMoreBtn:not(#_a):not(#_b):not(#_c):not(#_d),
+html body:not([data-tab="guiado"]):not([data-tab="directo"]) #photoSourcePanel:not(#_a):not(#_b):not(#_c):not(#_d),
+html body:not([data-tab="guiado"]):not([data-tab="directo"]) #v2Mas:not(#_a):not(#_b):not(#_c):not(#_d),
+html #matchApiChangeKey:not(#_a):not(#_b):not(#_c):not(#_d){display:none!important}
+</style>
+<style id="renta-v2-css">
+/* ===== Me Renta Mazo 2.0 (vista previa: ?v2=1) — Descubre y Mapa como protagonistas ===== */
+html.v2 #tabMatch{display:flex!important}
+html.v2 #tabbar{display:flex}
+html.v2 #tabMatch{order:1}html.v2 #tabGuiado{order:2}html.v2 #tabPide{order:3}html.v2 #tabEventos{order:4}html.v2 #tabRadarLab{order:5}
+html.v2 #tabbar .tabind{display:none}
+html.v2 #tabbar button.active:not(#_a):not(#_b):not(#_c){background:#c8102e!important;border-radius:16px!important}html.v2 #tabbar button.active:not(#_a):not(#_b):not(#_c) *{color:#fff!important}
+html.v2 #headerDiscoverBtn,html.v2 .tagline{display:none!important}
+/* Descubre */
+html.v2 .match-tab-panel{padding-top:6px}
+html.v2 .match-heading p,html.v2 .match-tab-panel .radar-feature-disclaimer,html.v2 .match-source-row,html.v2 .match-heading .radar-lab-kicker{display:none!important}
+html.v2 .match-heading h2{font-size:30px;line-height:1.05;letter-spacing:-.02em;margin:0}
+html.v2 .match-toolbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+html.v2 .match-toolbar label{font-size:0;gap:0}
+html.v2 .match-toolbar select,html.v2 .match-toolbar input{font-size:13px;padding:8px 6px;border-radius:12px}
+html.v2 .match-place-photo:not(#_a):not(#_b){height:42vh!important;min-height:300px!important;background-size:cover!important;background-position:center!important}html.v2 .match-place-copy h3{font-size:26px!important;letter-spacing:-.02em}
+html.v2 .match-bottom{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}
+html.v2 .match-bottom button{background:none!important;border:0!important;box-shadow:none!important;padding:4px 2px!important;font-size:13px!important;text-decoration:underline;color:var(--muted,#5f6661)!important;width:auto!important}
+/* Mapa */
+html.v2 body[data-tab="guiado"] #exploreAyuda:not(#_a):not(#_b):not(#_c),html.v2 body[data-tab="guiado"] .map-data-note,html.v2 body[data-tab="guiado"] #searchHero,
+html.v2 body[data-tab="guiado"] #resultsHead p,html.v2 body[data-tab="guiado"] #toggleSuggested:not(#_a):not(#_b):not(#_c),html.v2 body[data-tab="guiado"] #photoSourcePanel,
+html.v2 body[data-tab="guiado"] #liveMapsBox,html.v2 body[data-tab="guiado"] #catCard .aiHint,html.v2 body[data-tab="guiado"] #catCard .renta-catalog-note{display:none!important}
+html.v2 #radarMap{height:64vh!important;min-height:420px;border-radius:22px}
+html.v2 #resultsList{grid-template-columns:1fr!important;gap:16px}
+html.v2 .venue{border-radius:22px;overflow:hidden}
+html.v2 .venue .venue-photo{aspect-ratio:4/3;height:auto!important;max-height:none}
+html.v2 .venue .venue-photo img{width:100%;height:100%;object-fit:cover}
+html.v2 .venue h3{font-size:20px;letter-spacing:-.01em}
+html.v2 #v2Mas{margin:18px 0 8px;border-radius:20px;background:var(--card,#fff);padding:4px 14px;border:1px solid var(--line,rgba(0,0,0,.08))}
+html.v2 #v2Mas>summary{cursor:pointer;font-weight:800;padding:12px 0;list-style:none}
+html.v2 #v2Mas>summary::after{content:" ＋";color:var(--accent,#c8102e)}
+html.v2 #v2Mas[open]>summary::after{content:" －"}
+/* Tú */
+html.v2 #v2MasTu{margin:14px 0}
+html.v2 #v2MasTu>summary{cursor:pointer;font-weight:800;padding:14px 16px;border-radius:18px;background:var(--card,#fff);border:1px solid var(--line,rgba(0,0,0,.08));list-style:none}
+/* Estilo híbrido: más aire y títulos con carácter */
+html.v2 h2{letter-spacing:-.02em}
+html.v2 .card,html.v2 .aiBox,html.v2 .radar-lab-launcher{border-radius:24px}
+</style>
+<script id="renta-v2">
+// Vista previa de la 2.0: merentamazo.com/?v2=1 la activa en este dispositivo y ?v2=0 la quita.
+(function(){
+  const root=document.documentElement;
+  if(!root.classList.contains('v2')) return;
+  function prepara(){
+    const L={tabMatch:['🔥','Descubre'],tabGuiado:['🗺️','Mapa'],tabPide:['✨','Plan'],tabEventos:['📅','Agenda'],tabRadarLab:['👤','Tú']};
+    Object.entries(L).forEach(([id,[i,t]])=>{const b=document.getElementById(id);if(!b)return;b.hidden=false;b.removeAttribute('aria-hidden');b.removeAttribute('tabindex');const ic=b.querySelector('i'),sp=b.querySelector('span');if(ic)ic.textContent=i;if(sp)sp.textContent=t;b.setAttribute('aria-label',t);});
+    // Mapa: lo secundario va a «Más formas de explorar», al final
+    const lista=document.getElementById('loadMoreBtn');
+    if(lista){
+      let d=document.getElementById('v2Mas');
+      if(!d){d=document.createElement('details');d.id='v2Mas';d.innerHTML='<summary>Más formas de explorar</summary>';lista.after(d);}
+      ['marketPanel','osmDiscovery','liveMapsBox'].map(id=>document.getElementById(id)).concat([document.querySelector('.nearby-panel')])
+        .forEach(e=>{if(e&&e.parentElement!==d)d.appendChild(e);});
+      // del bloque de categorías, solo se quedan los chips; catálogos y senderismo van también a «Más formas de explorar»
+      const cat=document.getElementById('catCard');
+      if(cat)['rentaCategoriesToggle','rentaLocalToggle','rfToggle'].forEach(id=>{let e=document.getElementById(id);if(!e)return;while(e.parentElement&&e.parentElement!==cat&&e.parentElement!==d)e=e.parentElement;if(e.parentElement===cat)d.appendChild(e);});
+    }
+    document.querySelectorAll('#radarLabLauncher [data-radar-open="discover"],#radarLabLauncher [data-go-tab="match"]').forEach(b=>b.style.display='none');
+    // Tú: las herramientas avanzadas, plegadas
+    const head=document.querySelector('.radar-lab-extra-head');
+    if(head&&!document.getElementById('v2MasTu')){
+      const d=document.createElement('details');d.id='v2MasTu';d.innerHTML='<summary>🧰 Más herramientas (planificador, colecciones, historial…)</summary>';
+      head.before(d);d.appendChild(head);
+      document.querySelectorAll('.radar-extra-card').forEach(c=>d.appendChild(c));
+    }
+  }
+  // En la 2.0 «Descubre» es una pestaña propia: marcarla bien al cambiar
+  if(typeof window.switchTab==='function'){
+    const orig=window.switchTab;
+    window.switchTab=function(t){orig(t);if(t==='match'){document.getElementById('tabRadarLab')?.classList.remove('active');document.getElementById('tabMatch')?.classList.add('active');}};
+  }
+  function arranca(){
+    prepara();setTimeout(prepara,1500);setTimeout(prepara,4000);
+    const q=new URLSearchParams(location.search);
+    if(!['sitio','votar','voto','tab','v','pide'].some(k=>q.has(k)) && typeof switchTab==='function'){try{switchTab('match');window.scrollTo(0,0);}catch(e){}}
+  }
+  if(document.readyState==='complete') setTimeout(arranca,50); else window.addEventListener('load',()=>setTimeout(arranca,60));
 })();
 </script>
 </body>

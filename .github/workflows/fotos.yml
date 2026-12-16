@@ -1,0 +1,21 @@
+# Cada mes (día 3): galería de fotos reales de cada sitio, sacadas de su propia web (sin Google)
+name: Galería de fotos
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 3 * *'
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pillow
+        run: pip install --quiet pillow
+      - name: Ejecutar y guardar
+        run: tools/guardar.sh "Galería de fotos actualizada desde las webs oficiales" "python3 tools/galeria.py" fotos.json

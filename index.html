@@ -4617,13 +4617,13 @@ const PD_PLACES = [
   {n:'Barajas',a:['barajas'],lat:40.4730,lon:-3.5800,r:2},
   // Barrios y puntos conocidos
   {n:'Sol',a:['puerta del sol','sol'],lat:40.4169,lon:-3.7035,r:0.7,p:true},
-  {n:'Malasaña',a:['malasana','maravillas','plaza del dos de mayo'],lat:40.4265,lon:-3.7040,r:0.8},
-  {n:'Chueca',a:['chueca','justicia'],lat:40.4228,lon:-3.6975,r:0.7},
+  {n:'Malasaña',a:['malasana','maravillas','plaza del dos de mayo'],lat:40.4258,lon:-3.7055,r:0.55},
+  {n:'Chueca',a:['chueca','justicia'],lat:40.4228,lon:-3.6975,r:0.5},
   {n:'La Latina',a:['la latina','cava baja'],lat:40.4110,lon:-3.7100,r:0.7},
   {n:'Lavapiés',a:['lavapies','embajadores'],lat:40.4087,lon:-3.7010,r:0.8},
   {n:'Huertas',a:['huertas','barrio de las letras','las letras','santa ana','plaza de santa ana'],lat:40.4140,lon:-3.6985,r:0.7},
   {n:'Ópera',a:['opera','palacio real','austrias','los austrias','plaza mayor'],lat:40.4160,lon:-3.7110,r:0.7,p:true},
-  {n:'Gran Vía',a:['gran via','callao'],lat:40.4200,lon:-3.7050,r:0.8},
+  {n:'Gran Vía',a:['gran via','callao'],lat:40.4200,lon:-3.7050,r:0.6},
   {n:'Plaza de España',a:['plaza de espana','plaza espana','principe pio'],lat:40.4234,lon:-3.7140,r:0.7},
   {n:'Conde Duque',a:['conde duque'],lat:40.4275,lon:-3.7105,r:0.6},
   {n:'Argüelles',a:['arguelles','princesa'],lat:40.4300,lon:-3.7160,r:0.8},
@@ -4649,7 +4649,7 @@ const PD_PLACES = [
   {n:'Valdebebas',a:['valdebebas'],lat:40.4824,lon:-3.6202,r:1.2},
   {n:'Núñez de Balboa',a:['nunez de balboa'],lat:40.4299,lon:-3.6795,r:0.5},
   {n:'Lista',a:['diego de leon','lista'],lat:40.4300,lon:-3.6760,r:0.5,p:true},
-  {n:'Serrano',a:['serrano','calle serrano','jorge juan'],lat:40.4260,lon:-3.6870,r:0.8},
+  {n:'Serrano',a:['serrano','calle serrano','jorge juan'],lat:40.4262,lon:-3.6873,r:0.6},
   {n:'Lista',a:['lista','ortega y gasset'],lat:40.4305,lon:-3.6760,r:0.6,p:true},
   {n:'Recoletos',a:['recoletos','colon','plaza de colon'],lat:40.4240,lon:-3.6905,r:0.6},
   {n:'Prosperidad',a:['prosperidad'],lat:40.4440,lon:-3.6730,r:0.8},
@@ -8975,7 +8975,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v90';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v91';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

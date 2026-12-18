@@ -8733,7 +8733,10 @@ if(RENTA_FIREBASE && btn){
     if(fb) return fb;
     fb = await import('./vendor/firebase-renta.js');
     const app = fb.initializeApp(RENTA_FIREBASE);
-    auth = fb.getAuth(app); db = fb.getFirestore(app);
+    // En la app de iPhone getAuth() se queda colgado (intenta montar el popup/redirect de Google, que en la app no existe)
+    // y nunca avisa de la sesión: por eso allí se arranca Firebase Auth solo con almacenamiento local.
+    auth = window.RENTA_NATIVO ? fb.initializeAuth(app, {persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence]}) : fb.getAuth(app);
+    db = fb.getFirestore(app);
     return fb;
   };
   const leerLocal = () => { const o={}; CLAVES.forEach(k=>{ const v=localStorage.getItem(k); if(v!=null && v.length<200000) o[k]=v; }); return o; };
@@ -8779,10 +8782,15 @@ if(RENTA_FIREBASE && btn){
   };
   btn.addEventListener('click', async ()=>{
     localStorage.setItem('renta-cuenta','1');
+    // En la app de iPhone Google no deja entrar dentro de la app: se entra en Safari y se vuelve con merentamazo://cuenta.
+    // Safari se abre al momento (sin esperar a Firebase, que podía no responder y dejaba el botón sin hacer nada).
+    if(window.RENTA_NATIVO && !usuario){
+      aviso('Se abre Safari para entrar con Google. Al terminar, toca «Abrir» para volver.');
+      location.href = 'https://merentamazo.com/entrar.html';   // Capacitor abre las webs de fuera en Safari
+      return;
+    }
     await conectar();
     if(usuario){ await fb.signOut(auth); aviso('Sesión cerrada. Tus datos siguen en este móvil.'); return; }
-    // En la app de iPhone Google no deja entrar dentro de la app: se entra en Safari y se vuelve con merentamazo://cuenta
-    if(window.RENTA_NATIVO){ aviso('Se abre Safari para entrar con Google. Al terminar, toca «Abrir» para volver.'); window.open('https://merentamazo.com/entrar.html','_blank'); return; }
     try{ await fb.signInWithPopup(auth, new fb.GoogleAuthProvider()); aviso('¡Listo! Tus sitios y planes se guardan en tu cuenta.'); }
     catch(e){ if(e && e.code==='auth/popup-blocked'){ await fb.signInWithRedirect(auth, new fb.GoogleAuthProvider()); } else if(!(e && /cancelled|closed/.test(e.code||''))) aviso('No se pudo iniciar sesión. Inténtalo otra vez.'); }
   });
@@ -8798,8 +8806,8 @@ if(RENTA_FIREBASE && btn){
   let escuchando = null;
   const conectar = () => escuchando || (escuchando = (async () => {
     await cargar();
-    try{ await fb.getRedirectResult(auth); }catch(e){}
-    await new Promise(ok=>{ let primera=true; fb.onAuthStateChanged(auth, u=>{ const nuevo = !usuario && u; usuario = u; pintar(); if(nuevo) sincronizar(); if(primera){ primera=false; ok(); } }); });
+    if(!window.RENTA_NATIVO){ try{ await fb.getRedirectResult(auth); }catch(e){} }
+    await new Promise(ok=>{ let primera=true; setTimeout(ok, 6000); fb.onAuthStateChanged(auth, u=>{ const nuevo = !usuario && u; usuario = u; pintar(); if(nuevo) sincronizar(); if(primera){ primera=false; ok(); } }); });
   })());
   // Vuelta desde Safari (entrar.html) con el token de Google: se canjea aquí por la sesión de Firebase
   const canjear = async (url) => {
@@ -9019,7 +9027,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v93';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v94';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

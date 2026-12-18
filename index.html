@@ -9675,5 +9675,23 @@ html.v2 .card,html.v2 .aiBox,html.v2 .radar-lab-launcher{border-radius:24px}
   window.rentaGaleria=abre;
 })();
 </script>
+<style id="renta-tamanos-iguales">
+/* Botones de opciones del mismo tamaño en toda la app */
+.match-toolbar:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:end}
+.match-toolbar label:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
+.match-toolbar select:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e),.match-toolbar input:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){width:100%!important;height:48px!important;min-height:48px!important;line-height:1.1!important;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box;font-size:15px!important;border-radius:14px!important}
+.radar-lab-grid>[data-rnt-reportar]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){grid-column:1/-1}
+.map-toolbar:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+.map-toolbar>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;line-height:1.1!important;margin:0!important;box-sizing:border-box;font:700 14px/1.1 Inter,system-ui,sans-serif!important;border-radius:14px!important;padding:0 4px!important;display:flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-toolbar>#mapSearchAreaBtn:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){grid-column:1/-1}
+.map-toolbar>select:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;color:inherit;background-image:none;cursor:pointer}
+html[data-tint="crimson"] .map-toolbar>select:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e),html[data-theme="dark"] .map-toolbar>select:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){color:#fff!important;background-color:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.28)!important}
+html[data-tint="crimson"] .map-toolbar>select option,html[data-theme="dark"] .map-toolbar>select option{color:#111;background:#fff}
+.map-group-chips button:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){min-width:104px;height:36px;justify-content:center;display:inline-flex;align-items:center;gap:4px;font-size:12px!important}
+.radar-lab-grid:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){grid-auto-rows:1fr}
+.radar-lab-grid>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){height:100%;box-sizing:border-box}
+.match-place-links>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){flex:1 1 0;min-width:0;height:44px;font-size:14px!important;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.explore-seg button:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e),[data-explore]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){flex:1 1 0}
+</style>
 </body>
 </html>

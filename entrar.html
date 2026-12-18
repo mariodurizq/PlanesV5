@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#9E0B22">
+<title>Entrar · Me Renta Mazo</title>
+<style>
+  html,body{margin:0;height:100%;background:#9E0B22;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px;box-sizing:border-box;text-align:center}
+  img{width:min(260px,70vw);height:auto}
+  h1{font-size:22px;margin:6px 0 0}
+  p{margin:0;max-width:340px;line-height:1.5;color:#f6dfe3}
+  button,a.btn{appearance:none;border:0;border-radius:16px;padding:15px 22px;font-size:17px;font-weight:700;background:#fff;color:#1b1b1b;min-width:250px;text-decoration:none;display:inline-block}
+  button[disabled]{opacity:.6}
+  a.btn{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
+  #estado{min-height:1.5em;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <img src="brand/emblema-192.png" alt="Me Renta Mazo" width="192" height="192">
+  <h1>Entra con tu cuenta de Google</h1>
+  <p>Así tus favoritos, tus sitios y tus planes se guardan en la nube. Al terminar vuelves solo a la app.</p>
+  <button id="entrar" type="button">Continuar con Google</button>
+  <a class="btn" id="volver" href="merentamazo://cuenta" hidden>Volver a la app</a>
+  <div id="estado" role="status"></div>
+</main>
+<script type="module">
+// Login de la app de iPhone: Google no deja iniciar sesión dentro de una app empaquetada (WebView),
+// así que la app abre esta página en Safari, aquí se entra con Google y se vuelve a la app con un
+// token de un solo uso (merentamazo://cuenta#id=…) que la app canjea con Firebase.
+const fb = await import('./vendor/firebase-renta.js');
+const app = fb.initializeApp({
+  apiKey: "AIzaSyA-rPuM_2L34IfQOk_rrJsqq5Uct7-24Js",
+  authDomain: "me-renta-mazo.firebaseapp.com",
+  projectId: "me-renta-mazo",
+  storageBucket: "me-renta-mazo.firebasestorage.app",
+  messagingSenderId: "554746096242",
+  appId: "1:554746096242:web:06ccb42742f58ab0c8b0eb"
+});
+const auth = fb.getAuth(app);
+const $ = id => document.getElementById(id);
+const volverConToken = (idToken, accessToken) => {
+  const url = 'merentamazo://cuenta#id=' + encodeURIComponent(idToken) + (accessToken ? '&at=' + encodeURIComponent(accessToken) : '');
+  $('volver').href = url; $('volver').hidden = false;
+  $('estado').textContent = '¡Listo! Volviendo a la app…';
+  location.href = url;
+};
+$('entrar').addEventListener('click', async () => {
+  $('entrar').disabled = true; $('estado').textContent = 'Abriendo Google…';
+  try{
+    const prov = new fb.GoogleAuthProvider();
+    prov.setCustomParameters({prompt:'select_account'});
+    const res = await fb.signInWithPopup(auth, prov);
+    const cred = fb.GoogleAuthProvider.credentialFromResult(res);
+    if(!cred || !cred.idToken) throw new Error('sin-token');
+    try{ await fb.signOut(auth); }catch(e){}   // la sesión buena es la de la app, no la de Safari
+    volverConToken(cred.idToken, cred.accessToken);
+  }catch(e){
+    $('entrar').disabled = false;
+    $('estado').textContent = (e && /cancelled|closed/.test(e.code||'')) ? 'Has cerrado la ventana de Google. Vuelve a intentarlo.' : 'No se pudo iniciar sesión. Inténtalo otra vez.';
+    $('volver').hidden = false;
+  }
+});
+</script>
+</body>
+</html>

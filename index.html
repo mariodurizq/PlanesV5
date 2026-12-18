@@ -6,13 +6,13 @@
 // rectas del texto y solo deja enlaces http(s). Evita que un dato manipulado pueda ejecutar código (XSS).
 window.rentaLimpio=function L(v,k){if(typeof v==='string'){if(/^(url|web|link|href|photo|img|foto|image|imagen)$/i.test(k||''))return /^https?:\/\//i.test(v.trim())?v.trim().replace(/["'<>\s]/g,encodeURIComponent):'';return v.replace(/[<>]/g,'').replace(/"/g,'”').replace(/'/g,'’').replace(/`/g,'´');}if(Array.isArray(v))return v.map(x=>L(x,k));if(v&&typeof v==='object'){const o={};for(const kk in v)o[kk]=L(v[kk],kk);return o;}return v;};
 </script>
-<script>window.RENTA_NATIVO=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());if(window.RENTA_NATIVO)document.documentElement.classList.add('es-app');</script>
+<script>window.RENTA_NATIVO=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());if(window.RENTA_NATIVO){document.documentElement.classList.add('es-app');var vp=document.querySelector('meta[name=viewport]');vp&&vp.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');}</script>
 <script>try{var q2=new URLSearchParams(location.search).get('v2');if(q2==='1')localStorage.setItem('renta-v2','1');if(q2==='0')localStorage.removeItem('renta-v2');if(localStorage.getItem('renta-v2')==='1')document.documentElement.classList.add('v2');}catch(e){}</script>
 <script>try{var t=localStorage.getItem("radar-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;if(t==="crimson"){document.documentElement.dataset.theme="dark";document.documentElement.dataset.tint="crimson";}}catch(e){}</script>
 <meta charset="UTF-8">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Me Renta Mazo"><meta property="og:title" content="Me Renta Mazo · Planes en Madrid"><meta property="og:description" content="Restaurantes, ocio y planes en Madrid que de verdad rentan: mapa, planes al momento y los sitios que rentan."><meta property="og:url" content="https://merentamazo.com/"><meta property="og:image" content="https://merentamazo.com/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Me Renta Mazo: restaurantes, ocio y planes en Madrid"><meta property="og:locale" content="es_ES"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://merentamazo.com/og-image.jpg">
 <meta name="description" content="Descubre restaurantes, ocio y planes en Madrid. Filtra, guarda favoritos, explora el mapa y organiza tu itinerario con Me Renta Mazo.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#ffffff">
@@ -1807,6 +1807,15 @@ html[data-theme="dark"]:not([data-tint="crimson"]) .rnt-report-foot{color:#ff5a6
 .rnt-siguenos > span,.rnt-siguenos > b{color:#5a5454!important;opacity:1!important}
 html[data-theme="dark"] .rnt-siguenos > span,html[data-theme="dark"] .rnt-siguenos > b{color:#cfc6c6!important}
 html[data-theme="dark"]:not([data-tint="crimson"]) button[data-renta-welcome],html[data-theme="dark"]:not([data-tint="crimson"]) button[data-go-tab]{color:#ff5a6e!important}
+</style>
+<style id="renta-sin-zoom">
+/* iPhone amplía la página al tocar un campo con letra de menos de 16 px y entonces la barra de abajo «se mueve».
+   Con 16 px en móvil no hay zoom y la barra se queda fija. */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.es-app,html.es-app body{overscroll-behavior:none}
+html.es-app body{touch-action:pan-x pan-y}
+html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
 </style>
 </head>
 <body>
@@ -6395,7 +6404,22 @@ function ensureRadarMap(){
   radarMarkers=(L.markerClusterGroup?L.markerClusterGroup({maxClusterRadius:46,disableClusteringAtZoom:16,showCoverageOnHover:false,spiderfyOnMaxZoom:true,chunkedLoading:true,removeOutsideVisibleBounds:false,
     iconCreateFunction:c=>{const n=c.getChildCount();const sz=n<10?36:n<50?42:50;return L.divIcon({className:'radar-cluster',html:`<span>${n}</span>`,iconSize:[sz,sz]});}}):L.layerGroup()).addTo(radarMap);
   radarMap.on('moveend',()=>{if(mapSearchAutoRefresh && mapPlaces.length) updateNearbyList();});
-  try{const el=document.getElementById('radarMap');let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{try{radarMap.invalidateSize({pan:false});}catch(e){}},120);}).observe(el);}catch(e){}
+  // El mapa se crea oculto (tamaño 0): al hacerse visible, Leaflet desplazaba el centro y salía al oeste de Madrid.
+  // Guardamos el último centro pedido y, al aparecer el mapa, lo volvemos a aplicar (o tu ubicación / Sol si nadie lo ha movido).
+  let rentaVista=null; const svOrig=radarMap.setView.bind(radarMap);
+  radarMap.setView=function(c,z,o){ rentaVista={c,z}; return svOrig(c,z,o); };
+  const rentaCentrar=()=>{ try{
+    if(rentaVista) return svOrig(rentaVista.c, rentaVista.z, {animate:false});
+    if(typeof userCoords!=='undefined' && userCoords) return svOrig([userCoords.lat,userCoords.lon],15,{animate:false});
+    svOrig([40.4168,-3.7038],13,{animate:false});
+  }catch(e){} };
+  window.rentaCentrarMapa=rentaCentrar;
+  try{const el=document.getElementById('radarMap');let rt,antes=0;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{try{
+    const w=el.clientWidth*el.clientHeight; radarMap.invalidateSize({pan:false});
+    if(!antes && w) rentaCentrar(); antes=w;
+  }catch(e){}},120);}).observe(el);
+  el.addEventListener('pointerdown',()=>{ rentaVista=null; radarMap.once('moveend',()=>{ rentaVista={c:radarMap.getCenter(),z:radarMap.getZoom()}; }); },{passive:true});
+  }catch(e){}
   return true;
 }
 let radarTileLayer=null;
@@ -8626,7 +8650,7 @@ html.es-app .install-hint,html.es-app #rentaInstall{display:none!important}
 
   // Enlaces merentamazo://… (por ejemplo merentamazo://pide?q=cena%20en%20Malasa%C3%B1a)
   try{ APP && APP.addListener('appUrlOpen', ev=>{
-    try{ const u = new URL(ev.url); const q = u.searchParams.get('q');
+    try{ if(/^merentamazo:\/\/cuenta/.test(ev.url||'')) return; const u = new URL(ev.url); const q = u.searchParams.get('q');
       const t = document.querySelector('[data-tab="pide"],[data-go-tab="pide"]'); t && t.click();
       if(q){ const ta=document.getElementById('pideText'); if(ta){ ta.value=q; window.pdRun && pdRun(false); } }
     }catch(e){}
@@ -8700,7 +8724,7 @@ const CLAVES = ['radar-favorites','renta-mis-sitios','radar-match-v1','radar-col
 const $b = s => document.querySelector(s);
 const btn = $b('[data-cuenta]'), btnBorrar = $b('[data-cuenta-borrar]');
 const aviso = t => { const el=document.createElement('div'); el.className='renta-toast'; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),3400); };
-if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
+if(RENTA_FIREBASE && btn){
   btn.hidden = false;
   const top = $b('#headerCuentaBtn');
   if(top){ top.hidden = false; top.addEventListener('click', ()=>{ if(typeof switchTab==='function') switchTab('radarlab'); setTimeout(()=>{ btn.scrollIntoView({behavior:'smooth', block:'center'}); btn.classList.add('rnt-destaca'); setTimeout(()=>btn.classList.remove('rnt-destaca'),1600); }, 120); }); }
@@ -8757,6 +8781,8 @@ if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
     localStorage.setItem('renta-cuenta','1');
     await conectar();
     if(usuario){ await fb.signOut(auth); aviso('Sesión cerrada. Tus datos siguen en este móvil.'); return; }
+    // En la app de iPhone Google no deja entrar dentro de la app: se entra en Safari y se vuelve con merentamazo://cuenta
+    if(window.RENTA_NATIVO){ aviso('Se abre Safari para entrar con Google. Al terminar, toca «Abrir» para volver.'); window.open('https://merentamazo.com/entrar.html','_blank'); return; }
     try{ await fb.signInWithPopup(auth, new fb.GoogleAuthProvider()); aviso('¡Listo! Tus sitios y planes se guardan en tu cuenta.'); }
     catch(e){ if(e && e.code==='auth/popup-blocked'){ await fb.signInWithRedirect(auth, new fb.GoogleAuthProvider()); } else if(!(e && /cancelled|closed/.test(e.code||''))) aviso('No se pudo iniciar sesión. Inténtalo otra vez.'); }
   });
@@ -8764,7 +8790,7 @@ if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
     if(!usuario || !confirm('¿Borrar tu cuenta y todo lo guardado en la nube? Lo que tienes en este móvil no se borra.')) return;
     try{
       await fb.deleteDoc(ref());
-      try{ await fb.deleteUser(usuario); }catch(e){ if(e && e.code==='auth/requires-recent-login'){ await fb.reauthenticateWithPopup(usuario, new fb.GoogleAuthProvider()); await fb.deleteUser(auth.currentUser); } else throw e; }
+      try{ await fb.deleteUser(usuario); }catch(e){ if(e && e.code==='auth/requires-recent-login' && window.RENTA_NATIVO){ await fb.signOut(auth); aviso('Por seguridad, vuelve a entrar con Google y repite «Borrar mi cuenta».'); return; } if(e && e.code==='auth/requires-recent-login'){ await fb.reauthenticateWithPopup(usuario, new fb.GoogleAuthProvider()); await fb.deleteUser(auth.currentUser); } else throw e; }
       aviso('Cuenta borrada.');
     }catch(e){ aviso('No se pudo borrar la cuenta. Inténtalo otra vez.'); }
   });
@@ -8775,6 +8801,22 @@ if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
     try{ await fb.getRedirectResult(auth); }catch(e){}
     await new Promise(ok=>{ let primera=true; fb.onAuthStateChanged(auth, u=>{ const nuevo = !usuario && u; usuario = u; pintar(); if(nuevo) sincronizar(); if(primera){ primera=false; ok(); } }); });
   })());
+  // Vuelta desde Safari (entrar.html) con el token de Google: se canjea aquí por la sesión de Firebase
+  const canjear = async (url) => {
+    try{
+      const u = new URL(url); if(u.host!=='cuenta') return;
+      const h = new URLSearchParams((u.hash||'').replace(/^#/,'')); const id = h.get('id'); if(!id) return;
+      localStorage.setItem('renta-cuenta','1');
+      await conectar();
+      await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(id, h.get('at')||null));
+      aviso('¡Listo! Tus sitios y planes se guardan en tu cuenta.');
+      try{ if(typeof switchTab==='function') switchTab('radarlab'); }catch(e){}
+    }catch(e){ console.warn('cuenta: no se pudo entrar', e); aviso('No se pudo iniciar sesión. Inténtalo otra vez.'); }
+  };
+  try{ const APPP = window.RENTA_NATIVO && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if(APPP){ APPP.addListener('appUrlOpen', ev=>{ if(ev && ev.url && /^merentamazo:\/\/cuenta/.test(ev.url)) canjear(ev.url); });
+      APPP.getLaunchUrl && APPP.getLaunchUrl().then(r=>{ if(r && r.url && /^merentamazo:\/\/cuenta/.test(r.url)) canjear(r.url); }).catch(()=>{}); }
+  }catch(e){}
   if(localStorage.getItem('renta-cuenta')==='1') conectar();
 }
 </script>
@@ -8977,7 +9019,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v92';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v93';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

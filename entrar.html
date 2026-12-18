@@ -25,44 +25,58 @@
   <p>Así tus favoritos, tus sitios y tus planes se guardan en la nube. Al terminar vuelves solo a la app.</p>
   <button id="entrar" type="button">Continuar con Google</button>
   <a class="btn" id="volver" href="merentamazo://cuenta" hidden>Volver a la app</a>
+  <button id="otra" type="button" style="background:transparent;color:#fff;font-weight:600;font-size:15px;min-width:0;padding:8px">¿No funciona? Probar de otra forma</button>
   <div id="estado" role="status"></div>
 </main>
 <script type="module">
-// Login de la app de iPhone: Google no deja iniciar sesión dentro de una app empaquetada (WebView),
-// así que la app abre esta página en Safari, aquí se entra con Google y se vuelve a la app con un
-// token de un solo uso (merentamazo://cuenta#id=…) que la app canjea con Firebase.
-const fb = await import('./vendor/firebase-renta.js');
-const app = fb.initializeApp({
-  apiKey: "AIzaSyA-rPuM_2L34IfQOk_rrJsqq5Uct7-24Js",
-  authDomain: "me-renta-mazo.firebaseapp.com",
-  projectId: "me-renta-mazo",
-  storageBucket: "me-renta-mazo.firebasestorage.app",
-  messagingSenderId: "554746096242",
-  appId: "1:554746096242:web:06ccb42742f58ab0c8b0eb"
-});
-const auth = fb.getAuth(app);
+// Login de la app de iPhone. Google no deja entrar dentro de la app (WebView), así que la app abre esta página
+// en el navegador. Aquí se entra DIRECTAMENTE con Google (misma pestaña, sin ventanas emergentes ni la página
+// intermedia de firebaseapp.com, que en Chrome/Safari de iPhone perdía su estado: «missing initial state»)
+// y se vuelve a la app con el token de Google (merentamazo://cuenta#id=…&n=…), que la app canjea con Firebase.
+// Requisito (una vez): https://merentamazo.com/entrar.html en «URIs de redirección autorizados» del cliente web OAuth.
+const CLIENTE = '554746096242-tde2l43rde0tochuhm36unub7kf2f7fp.apps.googleusercontent.com';
+const VUELTA = location.origin + location.pathname;            // https://merentamazo.com/entrar.html
 const $ = id => document.getElementById(id);
-const volverConToken = (idToken, accessToken) => {
-  const url = 'merentamazo://cuenta#id=' + encodeURIComponent(idToken) + (accessToken ? '&at=' + encodeURIComponent(accessToken) : '');
-  $('volver').href = url; $('volver').hidden = false;
+const azar = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const volverConToken = (q) => {
+  const url = 'merentamazo://cuenta#' + q;
+  $('volver').href = url; $('volver').hidden = false; $('entrar').hidden = true; $('otra').hidden = true;
   $('estado').textContent = '¡Listo! Volviendo a la app…';
   location.href = url;
 };
+// 1) Vuelta de Google con el token en la dirección (#id_token=…)
+const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+if(h.get('id_token') || h.get('error')){
+  history.replaceState(null, '', VUELTA);
+  let guardado = {}; try{ guardado = JSON.parse(localStorage.getItem('renta-entrar') || '{}'); }catch(e){}
+  localStorage.removeItem('renta-entrar');
+  if(h.get('error')){ $('estado').textContent = h.get('error') === 'access_denied' ? 'Has cancelado el inicio de sesión. Vuelve a intentarlo.' : 'Google ha dado un error (' + h.get('error') + '). Vuelve a intentarlo.'; }
+  else if(!guardado.n || guardado.s !== h.get('state')){ $('estado').textContent = 'La sesión ha caducado. Vuelve a tocar «Continuar con Google».'; }
+  else volverConToken('id=' + encodeURIComponent(h.get('id_token')) + '&n=' + encodeURIComponent(guardado.n));
+}
+// 2) Ir a Google en esta misma pestaña
 $('entrar').addEventListener('click', async () => {
   $('entrar').disabled = true; $('estado').textContent = 'Abriendo Google…';
+  const n = azar(), s = azar();
+  localStorage.setItem('renta-entrar', JSON.stringify({n, s, t: Date.now()}));   // localStorage: sobrevive aunque Google vuelva en otra pestaña
+  const q = new URLSearchParams({client_id: CLIENTE, redirect_uri: VUELTA, response_type: 'id_token', scope: 'openid email profile',
+    nonce: await sha256(n), state: s, prompt: 'select_account'});
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q;
+});
+// Plan B: el método anterior de Firebase (ventana emergente)
+$('otra').addEventListener('click', async () => {
+  $('otra').disabled = true; $('estado').textContent = 'Abriendo Google…';
   try{
-    const prov = new fb.GoogleAuthProvider();
-    prov.setCustomParameters({prompt:'select_account'});
+    const fb = await import('./vendor/firebase-renta.js');
+    const auth = fb.getAuth(fb.initializeApp({apiKey:"AIzaSyA-rPuM_2L34IfQOk_rrJsqq5Uct7-24Js", authDomain:"me-renta-mazo.firebaseapp.com", projectId:"me-renta-mazo", appId:"1:554746096242:web:06ccb42742f58ab0c8b0eb"}));
+    const prov = new fb.GoogleAuthProvider(); prov.setCustomParameters({prompt:'select_account'});
     const res = await fb.signInWithPopup(auth, prov);
     const cred = fb.GoogleAuthProvider.credentialFromResult(res);
     if(!cred || !cred.idToken) throw new Error('sin-token');
-    try{ await fb.signOut(auth); }catch(e){}   // la sesión buena es la de la app, no la de Safari
-    volverConToken(cred.idToken, cred.accessToken);
-  }catch(e){
-    $('entrar').disabled = false;
-    $('estado').textContent = (e && /cancelled|closed/.test(e.code||'')) ? 'Has cerrado la ventana de Google. Vuelve a intentarlo.' : 'No se pudo iniciar sesión. Inténtalo otra vez.';
-    $('volver').hidden = false;
-  }
+    try{ await fb.signOut(auth); }catch(e){}
+    volverConToken('id=' + encodeURIComponent(cred.idToken) + (cred.accessToken ? '&at=' + encodeURIComponent(cred.accessToken) : ''));
+  }catch(e){ $('otra').disabled = false; $('estado').textContent = 'No se pudo (' + ((e && e.code) || 'error') + '). Prueba con «Continuar con Google».'; }
 });
 </script>
 </body>

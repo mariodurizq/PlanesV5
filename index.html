@@ -8813,7 +8813,7 @@ if(RENTA_FIREBASE && btn){
   // Si falla, se enseña el código del error y se manda un diagnóstico (sin datos personales) al correo de Me Renta Mazo.
   const canjeados = new Set();
   const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch(e){ return {}; } };
-  const diagnostico = async (id, at, e) => {
+  const diagnostico = async (id, at, e, nonce) => {
     const p = jwt(id), ahora = Math.floor(Date.now()/1000);
     const lineas = [
       'Error del SDK: ' + ((e && (e.code || e.message)) || String(e)),
@@ -8825,7 +8825,7 @@ if(RENTA_FIREBASE && btn){
     try{
       const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + RENTA_FIREBASE.apiKey, {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({postBody: 'id_token=' + encodeURIComponent(id) + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true})});
+        body: JSON.stringify({postBody: 'id_token=' + encodeURIComponent(id) + '&providerId=google.com' + (nonce ? '&nonce=' + encodeURIComponent(nonce) : ''), requestUri: 'http://localhost', returnSecureToken: true})});
       const j = await r.json().catch(()=>({}));
       lineas.push('Prueba directa: HTTP ' + r.status + ' · ' + (r.ok ? 'OK (Google acepta el token)' : JSON.stringify(j.error || j).slice(0, 600)));
     }catch(e2){ lineas.push('Prueba directa: no conecta · ' + ((e2 && e2.message) || e2)); }
@@ -8834,16 +8834,19 @@ if(RENTA_FIREBASE && btn){
       body: JSON.stringify({access_key:'66c86b9e-d468-4af7-ac2e-83d335588401', subject:'Diagnóstico: fallo al iniciar sesión en la app', from_name:'Me Renta Mazo', message: lineas.join('\n'), botcheck:''})}); }catch(e3){}
   };
   const canjear = async (url) => {
-    let id = null, at = null;
+    let id = null, at = null, nonce = null;
     try{
       const u = new URL(url); if(u.host!=='cuenta') return;
-      const h = new URLSearchParams((u.hash||'').replace(/^#/,'')); id = h.get('id'); at = h.get('at') || null; if(!id) return;
+      const h = new URLSearchParams((u.hash||'').replace(/^#/,'')); id = h.get('id'); at = h.get('at') || null; nonce = h.get('n') || null; if(!id) return;
       if(canjeados.has(id)) return;          // la misma vuelta puede llegar dos veces (al abrir la app y al volver a ella)
       canjeados.add(id);
       localStorage.setItem('renta-cuenta','1');
       aviso('Entrando con tu cuenta de Google…');
       await conectar();
-      await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(id, at));
+      // Con nonce (entrada directa con Google) la credencial se arma con fromJSON, que sí admite el nonce
+      const base = fb.GoogleAuthProvider.credential(id, at);
+      const cred = nonce ? base.constructor.fromJSON({providerId:'google.com', signInMethod:'google.com', idToken:id, accessToken:at, nonce}) : base;
+      await fb.signInWithCredential(auth, cred);
       aviso('¡Listo! Tus sitios y planes se guardan en tu cuenta.');
       try{ if(typeof switchTab==='function') switchTab('radarlab'); }catch(e){}
     }catch(e){
@@ -8851,7 +8854,7 @@ if(RENTA_FIREBASE && btn){
       if(auth && auth.currentUser) return;   // la otra llamada ya entró bien
       const cod = ((e && e.code) || 'error').replace(/^auth\//,'');
       aviso('No se pudo iniciar sesión (' + cod + '). Ya nos ha llegado el aviso; vuelve a intentarlo en un rato.');
-      if(id) diagnostico(id, at, e);
+      if(id) diagnostico(id, at, e, nonce);
     }
   };
   try{ const APPP = window.RENTA_NATIVO && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
@@ -9060,7 +9063,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v95';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v96';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

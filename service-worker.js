@@ -1,4 +1,4 @@
-const VERSION = 'renta-shell-v94';
+const VERSION = 'renta-shell-v95';
 const APP_FILES = [
   './',
   './index.html',

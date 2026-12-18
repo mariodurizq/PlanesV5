@@ -8809,17 +8809,50 @@ if(RENTA_FIREBASE && btn){
     if(!window.RENTA_NATIVO){ try{ await fb.getRedirectResult(auth); }catch(e){} }
     await new Promise(ok=>{ let primera=true; setTimeout(ok, 6000); fb.onAuthStateChanged(auth, u=>{ const nuevo = !usuario && u; usuario = u; pintar(); if(nuevo) sincronizar(); if(primera){ primera=false; ok(); } }); });
   })());
-  // Vuelta desde Safari (entrar.html) con el token de Google: se canjea aquí por la sesión de Firebase
+  // Vuelta desde Safari/Chrome (entrar.html) con el token de Google: se canjea aquí por la sesión de Firebase.
+  // Si falla, se enseña el código del error y se manda un diagnóstico (sin datos personales) al correo de Me Renta Mazo.
+  const canjeados = new Set();
+  const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch(e){ return {}; } };
+  const diagnostico = async (id, at, e) => {
+    const p = jwt(id), ahora = Math.floor(Date.now()/1000);
+    const lineas = [
+      'Error del SDK: ' + ((e && (e.code || e.message)) || String(e)),
+      'Mensaje: ' + ((e && e.message) || ''),
+      'Token: aud=' + (p.aud||'?') + ' · iss=' + (p.iss||'?') + ' · caduca en ' + (p.exp ? (p.exp-ahora) + ' s' : '?') + ' · nonce=' + (p.nonce ? 'sí' : 'no') + ' · access token=' + (at ? 'sí' : 'no'),
+      'Origen: ' + location.origin + ' · ' + navigator.userAgent
+    ];
+    // Misma petición que hace Firebase, pero a mano, para ver la respuesta exacta de Google
+    try{
+      const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + RENTA_FIREBASE.apiKey, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({postBody: 'id_token=' + encodeURIComponent(id) + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true})});
+      const j = await r.json().catch(()=>({}));
+      lineas.push('Prueba directa: HTTP ' + r.status + ' · ' + (r.ok ? 'OK (Google acepta el token)' : JSON.stringify(j.error || j).slice(0, 600)));
+    }catch(e2){ lineas.push('Prueba directa: no conecta · ' + ((e2 && e2.message) || e2)); }
+    console.warn('cuenta: diagnóstico\n' + lineas.join('\n'));
+    try{ await fetch('https://api.web3forms.com/submit', {method:'POST', headers:{'Content-Type':'application/json', Accept:'application/json'},
+      body: JSON.stringify({access_key:'66c86b9e-d468-4af7-ac2e-83d335588401', subject:'Diagnóstico: fallo al iniciar sesión en la app', from_name:'Me Renta Mazo', message: lineas.join('\n'), botcheck:''})}); }catch(e3){}
+  };
   const canjear = async (url) => {
+    let id = null, at = null;
     try{
       const u = new URL(url); if(u.host!=='cuenta') return;
-      const h = new URLSearchParams((u.hash||'').replace(/^#/,'')); const id = h.get('id'); if(!id) return;
+      const h = new URLSearchParams((u.hash||'').replace(/^#/,'')); id = h.get('id'); at = h.get('at') || null; if(!id) return;
+      if(canjeados.has(id)) return;          // la misma vuelta puede llegar dos veces (al abrir la app y al volver a ella)
+      canjeados.add(id);
       localStorage.setItem('renta-cuenta','1');
+      aviso('Entrando con tu cuenta de Google…');
       await conectar();
-      await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(id, h.get('at')||null));
+      await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(id, at));
       aviso('¡Listo! Tus sitios y planes se guardan en tu cuenta.');
       try{ if(typeof switchTab==='function') switchTab('radarlab'); }catch(e){}
-    }catch(e){ console.warn('cuenta: no se pudo entrar', e); aviso('No se pudo iniciar sesión. Inténtalo otra vez.'); }
+    }catch(e){
+      console.warn('cuenta: no se pudo entrar', e);
+      if(auth && auth.currentUser) return;   // la otra llamada ya entró bien
+      const cod = ((e && e.code) || 'error').replace(/^auth\//,'');
+      aviso('No se pudo iniciar sesión (' + cod + '). Ya nos ha llegado el aviso; vuelve a intentarlo en un rato.');
+      if(id) diagnostico(id, at, e);
+    }
   };
   try{ const APPP = window.RENTA_NATIVO && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if(APPP){ APPP.addListener('appUrlOpen', ev=>{ if(ev && ev.url && /^merentamazo:\/\/cuenta/.test(ev.url)) canjear(ev.url); });
@@ -9027,7 +9060,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v94';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v95';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

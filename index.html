@@ -8733,7 +8733,14 @@ if(RENTA_FIREBASE && btn){
   let fb = null, auth = null, db = null, usuario = null, subiendo = null, aplicando = false;
   const cargar = async () => {
     if(fb) return fb;
-    fb = await import('./vendor/firebase-renta.js');
+    // Al volver a la app desde Chrome/Safari, iOS a veces no deja leer los archivos de la app durante un momento
+    // («Importing a module script failed»): se reintenta y, si sigue fallando, se descarga de merentamazo.com.
+    let m = null, err = null;
+    for(const src of ['./vendor/firebase-renta.js', './vendor/firebase-renta.js?r=' + Date.now(), 'https://merentamazo.com/vendor/firebase-renta.js']){
+      try{ m = await import(src); break; }catch(e){ err = e; await new Promise(r=>setTimeout(r, 700)); }
+    }
+    if(!m){ const e = new Error('no se pudo cargar el módulo de inicio de sesión'); e.code = 'carga'; e.cause = err; throw e; }
+    fb = m;
     const app = fb.initializeApp(RENTA_FIREBASE);
     // En la app de iPhone getAuth() se queda colgado (intenta montar el popup/redirect de Google, que en la app no existe)
     // y nunca avisa de la sesión: por eso allí se arranca Firebase Auth solo con almacenamiento local.
@@ -8807,7 +8814,7 @@ if(RENTA_FIREBASE && btn){
   // Si ya habías iniciado sesión en este móvil, se conecta sola (Firebase solo se descarga en ese caso)
   let escuchando = null;
   const conectar = () => escuchando || (escuchando = (async () => {
-    await cargar();
+    try{ await cargar(); }catch(e){ escuchando = null; fb = null; throw e; }   // si falla la carga se puede reintentar luego
     if(!window.RENTA_NATIVO){ try{ await fb.getRedirectResult(auth); }catch(e){} }
     await new Promise(ok=>{ let primera=true; setTimeout(ok, 6000); fb.onAuthStateChanged(auth, u=>{ const nuevo = !usuario && u; usuario = u; pintar(); if(nuevo) sincronizar(); if(primera){ primera=false; ok(); } }); });
   })());
@@ -8844,7 +8851,7 @@ if(RENTA_FIREBASE && btn){
       canjeados.add(id);
       localStorage.setItem('renta-cuenta','1');
       aviso('Entrando con tu cuenta de Google…');
-      await conectar();
+      try{ await conectar(); }catch(e){ await new Promise(r=>setTimeout(r, 1500)); await conectar(); }
       // Con nonce (entrada directa con Google) la credencial se arma con fromJSON, que sí admite el nonce
       const base = fb.GoogleAuthProvider.credential(id, at);
       const cred = nonce ? base.constructor.fromJSON({providerId:'google.com', signInMethod:'google.com', idToken:id, accessToken:at, nonce}) : base;
@@ -8854,7 +8861,7 @@ if(RENTA_FIREBASE && btn){
     }catch(e){
       console.warn('cuenta: no se pudo entrar', e);
       if(auth && auth.currentUser) return;   // la otra llamada ya entró bien
-      const cod = ((e && e.code) || 'error').replace(/^auth\//,'');
+      const cod = ((e && e.code) || (e && e.message ? String(e.message).slice(0, 60) : 'error')).replace(/^auth\//,'');
       aviso('No se pudo iniciar sesión (' + cod + '). Ya nos ha llegado el aviso; vuelve a intentarlo en un rato.');
       if(id) diagnostico(id, at, e, nonce);
     }
@@ -8865,6 +8872,26 @@ if(RENTA_FIREBASE && btn){
   }catch(e){}
   if(localStorage.getItem('renta-cuenta')==='1') conectar();
 }
+</script>
+<script id="renta-imagenes-app">
+// App de iPhone: al volver desde Chrome/Safari (p. ej. tras entrar con Google) iOS a veces no entrega las imágenes
+// de la propia app y sale el cuadrado con «?» en lugar del logo. Se reintenta y, si no, se carga desde merentamazo.com.
+(function(){
+  if(!window.RENTA_NATIVO) return;
+  const WEB = 'https://merentamazo.com/';
+  const local = img => { const a = img.getAttribute('src') || ''; return !/^(https?:|data:|blob:)/i.test(a) ? a.replace(/^\.\//,'').replace(/\?.*$/,'') : null; };
+  const arreglar = img => {
+    const ruta = local(img); if(!ruta) return;
+    const n = +(img.dataset.reintento || 0); if(n >= 2) return;
+    img.dataset.reintento = n + 1;
+    img.src = n === 0 ? ruta + '?r=' + Date.now() : WEB + ruta;
+  };
+  document.addEventListener('error', e => { const t = e.target; if(t && t.tagName === 'IMG') setTimeout(()=>arreglar(t), 400); }, true);
+  const revisar = () => document.querySelectorAll('img').forEach(img => { if(img.complete && img.naturalWidth === 0 && local(img)){ delete img.dataset.reintento; arreglar(img); } });
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setTimeout(revisar, 600); });
+  try{ const A = window.Capacitor.Plugins && window.Capacitor.Plugins.App; A && A.addListener('appStateChange', st => { if(st && st.isActive) setTimeout(revisar, 600); }); }catch(e){}
+  window.addEventListener('load', () => setTimeout(revisar, 300));
+})();
 </script>
 <script id="renta-stats">
 // Estadísticas de visitas con GoatCounter: gratis, sin cookies y sin datos personales (solo recuentos agregados).

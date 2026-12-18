@@ -8713,7 +8713,9 @@ html body header.top .header-tools #clockReadout,html body header.top .tagline,h
 // Cuenta con Google (Firebase, plan gratuito Spark, sin tarjeta): guarda favoritos, tus sitios, planes y colecciones en la nube.
 // Sin sesión todo sigue funcionando en el propio móvil. Las reglas de Firestore (firestore.rules) solo dejan a cada uno tocar su documento.
 const RENTA_FIREBASE = {   // configuración pública por diseño; la seguridad está en firestore.rules
-  apiKey: "AIzaSyA-rPuM_2L34IfQOk_rrJsqq5Uct7-24Js",
+  // La clave de la web solo vale desde merentamazo.com; la app de iPhone no es una web, así que usa su propia clave
+  // («App iPhone»: sin límite de origen pero solo para inicio de sesión, renovar la sesión y Firestore).
+  apiKey: window.RENTA_NATIVO ? "AIzaSyAWeqZmV97Nyu50fTIT1ThIbmAZxhSkF_I" : "AIzaSyA-rPuM_2L34IfQOk_rrJsqq5Uct7-24Js",
   authDomain: "me-renta-mazo.firebaseapp.com",
   projectId: "me-renta-mazo",
   storageBucket: "me-renta-mazo.firebasestorage.app",
@@ -9063,7 +9065,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v96';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v97';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

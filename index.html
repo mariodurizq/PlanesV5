@@ -4720,7 +4720,7 @@ const PD_PLACES = [
   {n:'Villanueva de la Cañada',a:['villanueva de la canada'],lat:40.4460,lon:-4.0040,r:2},
   {n:'Cercedilla',a:['cercedilla'],lat:40.7400,lon:-4.0570,r:2},
 ];
-const PD_PREP = '(?:en|por|cerca de|cerca del|zona de|zona|junto a|al lado de|barrio de|barrio|alrededor de|de)\\s+(?:la |el |los |las )?';
+const PD_PREP = '(?:en|por|cerca de|cerca del|zona de|zona|junto a|al lado de|barrio de|barrio|alrededor de|de|hasta|hacia)\\s+(?:la |el |los |las )?';
 // Devuelve el lugar mencionado en el texto (ya normalizado con pdNorm), el más largo primero
 // Todos los municipios de la Comunidad de Madrid (municipios.json, generado desde OpenStreetMap)
 const PD_COMMON_WORDS = new Set(['pinto','corpa','batres','lozoya','robregordo','madarcos','horcajo','montejo','braojos','serna','gascones','berzosa','alameda','redueña','cabanillas','paredes','valdemaqueda','zarzalejo','patones','canencia','brea','estremera','anchuelo','fuentidueña','ambite','pezuela','santorcaz','carabaña','chapineria','cadalso','rozas','colmenar','villa','fresno','olmeda']);
@@ -5050,6 +5050,15 @@ function pdParse(raw){
       p.wants.push(Object.assign({}, food, {label: lunchFirst?'🌙 Cena':'☀️ Comida', _meal: lunchFirst?'cena':'comida', _idx: lunchFirst?dinnerM.index:lunchM.index, _second:true}));
       p.twoMeals = true;
     } else if(meals.length>=2){ meals.sort((a,b)=>a._idx-b._idx); meals[0]._meal='comida'; meals[meals.length-1]._meal='cena'; p.twoMeals=true; }
+    // desayuno y merienda en el mismo plan: dos paradas de café
+    { const desM=text.match(/\b(desayun\w*)\b/), merM=text.match(/\b(merend\w*|merienda)\b/);
+      const cafes=p.wants.filter(w=>w.id==='cafe');
+      if(desM && merM && cafes.length===1){
+        const desFirst=desM.index<merM.index;
+        Object.assign(cafes[0],{label:desFirst?'☕ Desayuno':'🍰 Merienda', _idx:desFirst?desM.index:merM.index, _merienda:!desFirst});
+        p.wants.push(Object.assign({}, PD_CATS.find(c=>c.id==='cafe'), {label:desFirst?'🍰 Merienda':'☕ Desayuno', _idx:desFirst?merM.index:desM.index, _merienda:desFirst, _second:true}));
+      } else if(merM && cafes.length===1 && !desM) cafes[0]._merienda=true;
+    }
     // segunda copa: "tomar algo…, cenar… y luego una copa"
     { const dr = PD_CATS.find(c=>c.id==='cock'); const re=/\b(tomar algo|tomar unas? (copas?|cervezas?|canas?|vinos?)|una copa|unas copas|copas?|cocteles?|coctel|gin ?tonic|cocktails?)\b/g; const occ=[]; let m2; while((m2=re.exec(text))) occ.push(m2.index);
       const mealIdx = p.wants.filter(w=>w.meal).map(w=>w._idx);
@@ -5416,7 +5425,7 @@ function pdCard(d, opt){
     <div class="mapbtns pd-main">
       <button class="mapbtn pdNav" type="button">🧭 Cómo llegar</button>
       ${opt.swap?`<button class="mapbtn pdSwap" type="button" data-swap="${opt.swap}" title="Cambiar por otro sitio">🔄 Cambiar</button>`:''}
-      <button class="mapbtn pdMas" type="button" aria-expanded="false" aria-label="Más opciones" title="Más opciones">⋯</button>
+      <button class="mapbtn pdMas" type="button" aria-expanded="false" aria-label="Más opciones" title="Más opciones">⋯ Más</button>
     </div>
     <div class="mapbtns pd-mas" hidden>
       <a class="mapbtn gmaps" href="${l.view}" target="_blank" rel="noopener">📍 Ver en Maps</a>
@@ -5928,6 +5937,7 @@ async function pdBuildPlan(p){
       if(wMeal==='cena' && t<21*60 && t>=12*60) { if(i===0 && p.time!=null){} else t = Math.max(t, 20*60+30); }
       if(wMeal==='comida' && t<14*60 && t>=11*60 && !(i===0&&p.time!=null)) t = 14*60;
     }
+    if(w.id==='cafe' && w._merienda && i>0 && t<17*60) t = 17*60;   // la merienda, a partir de las 17:00
     if(w.id==='cock' && t>=0 && t<19*60 && i>0) t = 20*60;
     if(w.id==='shisha' && i>0 && t<22*60) t = 22*60;
     if(w.id==='disco' && t<23*60+30) t = 24*60;
@@ -9092,7 +9102,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v100';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v101';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -9677,6 +9687,10 @@ html.v2 .card,html.v2 .aiBox,html.v2 .radar-lab-launcher{border-radius:24px}
 </script>
 <style id="renta-tamanos-iguales">
 /* Botones de opciones del mismo tamaño en toda la app */
+.mapbtns.pd-mas>.rnt-avisar:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){width:100%!important;max-width:none!important;min-width:0!important;height:46px!important;border-style:solid!important}
+.mapbtns.pd-main:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e),.mapbtns.pd-mas:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){display:grid!important;grid-template-columns:none!important;grid-auto-columns:minmax(0,1fr)!important;grid-auto-flow:column!important;gap:8px}
+.mapbtns.pd-main[hidden]:not(#_a),.mapbtns.pd-mas[hidden]:not(#_a){display:none!important}
+.mapbtns.pd-main>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e),.mapbtns.pd-mas>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){grid-column:auto!important;grid-row:1!important;width:100%!important;min-width:0!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0 2px!important;font-size:13px!important;letter-spacing:-.01em;display:flex!important;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .match-toolbar:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:end}
 .match-toolbar label:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
 .match-toolbar select:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e),.match-toolbar input:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e){width:100%!important;height:48px!important;min-height:48px!important;line-height:1.1!important;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box;font-size:15px!important;border-radius:14px!important}

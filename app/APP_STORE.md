@@ -65,7 +65,8 @@ Me Renta Mazo is a curated guide and plan builder for Madrid (Spain). The app co
 Native features:
 - Local notifications: in the "Pídeme" tab, type for example "cena y copas en Malasaña el sábado", tap "Pensar" and then "🔔 Avisarme antes del plan" to get a reminder one hour before the plan starts. In the "Tú" tab you can turn on a weekly "Ideas para el finde" reminder (Fridays 18:00).
 - Native iOS share sheet for plans and places.
-- Location (only when in use) to show places near the user. Location is never stored or sent anywhere.
+- Location (only when in use) to show places near the user. It is not stored on any server; map searches send only an approximate search area to OpenStreetMap services.
+- Group voting: a user can create a poll and share its link. Only the poll title, the places, and the nickname and votes people type are stored, and only people with the link can see it.
 - User data (favorites, plans) is stored on the device with native storage; it can be exported to a file and restored from "Tú". There are no accounts or sign-in in the app.
 - Haptic feedback, offline banner and the merentamazo:// URL scheme.
 
@@ -78,6 +79,7 @@ The UI is in Spanish. Example requests: "pasar el día por el centro", "plan si 
 - **¿Recopilas datos?** Sí.
 - **Datos de uso → Interacción con el producto:** no vinculados a la identidad · sin rastreo · finalidad: analítica. Es GoatCounter: recuentos anónimos sin cookies.
 - **Diagnóstico → Otros datos de diagnóstico:** no vinculados · sin rastreo · finalidad: funcionalidad de la app. Son los avisos de «Reportar un error», que solo se envían si la persona los manda.
+- **Información de contacto → Nombre** y **Contenido del usuario → Otro contenido del usuario:** vinculados a la identidad · sin rastreo · finalidad: funcionalidad de la app. Es el nombre (o apodo) y el voto de las votaciones en grupo, solo si la persona vota.
 - **Ubicación:** no se recopila (se usa solo en el móvil).
 
 ## Capturas (iPhone 6,9", 1320 × 2868; al menos 3)

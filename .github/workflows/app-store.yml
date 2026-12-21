@@ -20,11 +20,10 @@ jobs:
         if: ${{ inputs.accion != 'estado' }}
         run: |
           tools/construir_sitio.sh _site >/dev/null
-          npm install --no-save --no-audit --no-fund --prefix /tmp/pw playwright@1.56.1 | tail -3
-          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium | tail -3
+          npm install --no-save playwright@1 | tail -2 && npx playwright install --with-deps chromium | tail -2
           sudo apt-get install -y fonts-noto-color-emoji | tail -1
           python3 -m http.server 8080 --bind 127.0.0.1 -d _site >/dev/null 2>&1 & sleep 2
-          NODE_PATH=/tmp/pw/node_modules node tools/capturas_app.js http://127.0.0.1:8080/ capturas
+          node tools/capturas_app.js http://127.0.0.1:8080/ capturas
       - if: ${{ inputs.accion != 'estado' }}
         uses: actions/upload-artifact@v4
         with: { name: capturas, path: capturas }

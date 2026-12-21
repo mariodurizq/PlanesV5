@@ -226,7 +226,7 @@ def main():
     todo = '--todo' in sys.argv
     lines, i, data = load_data()
     objetivo = [d for d in data if d.get('web') and not SALTAR.search(d['web']) and d.get('e') != 'Cerrado definitivamente'
-                and (todo or not d.get('oh') or d.get('ohFuente') == 'web')]
+                and (todo or not d.get('oh') or d.get('ohFuente') in ('web', 'ficha'))]
     print(f'{len(objetivo)} webs por revisar')
     nuevos = cambiados = fallos = quitados = 0
     hoy = datetime.date.today().isoformat()

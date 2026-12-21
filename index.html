@@ -1895,7 +1895,7 @@ html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
 
 <section id="radarLabTabPanel" class="radar-lab-tab-panel" style="display:none" aria-label="Tú">
 <section class="radar-lab-launcher" id="radarLabLauncher" aria-label="Herramientas Me Renta Mazo">
-  <div class="radar-lab-head"><div><span class="radar-lab-kicker">TU ESPACIO</span><h2>Tú</h2><p>Tus favoritos, tu plan, tu cuenta y decidir en grupo.</p></div><span class="radar-lab-orb">✦</span></div>
+  <div class="radar-lab-head"><div><span class="radar-lab-kicker">TU ESPACIO</span><h2>Tú</h2><p>Tus favoritos, tu plan, tus datos y decidir en grupo.</p></div><span class="radar-lab-orb">✦</span></div>
   <div class="radar-lab-grid">
     <button type="button" data-radar-open="assistant" hidden><span>✦</span><b>Plan con Me Renta Mazo</b><small>Cuéntame qué te apetece</small></button>
     <button type="button" data-tu-favs><span>♥</span><b>Mis favoritos</b><small id="tuFavsTxt">Los sitios que has guardado</small></button>
@@ -1907,6 +1907,8 @@ html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
     <a class="rnt-sig-lab" href="https://www.instagram.com/merenta.mazo/" target="_blank" rel="noopener"><span>📸</span><b>Síguenos</b><small>@merenta.mazo en Instagram y TikTok</small></a>
     <button type="button" data-cuenta hidden><span>👤</span><b>Guardar en tu cuenta</b><small>Inicia sesión con Google</small></button>
     <button type="button" data-cuenta-borrar hidden><span>🗑️</span><b>Borrar mi cuenta</b><small>Borra tus datos guardados en la nube</small></button>
+    <button type="button" data-copia-guardar><span>💾</span><b>Guardar copia de mis datos</b><small>Favoritos, planes, sitios y pasaporte en un archivo</small></button>
+    <button type="button" data-copia-abrir><span>📂</span><b>Recuperar una copia</b><small>Para pasar tus datos a otro móvil</small></button>
     <button type="button" data-app-finde hidden><span>🔔</span><b>Ideas para el finde</b><small>Un aviso los viernes a las 18:00</small></button>
     <button type="button" data-rnt-reportar><span>⚑</span><b>Reportar un error</b><small>Algo no va o un sitio está mal</small></button>
     <button type="button" data-radar-open="autoplan" hidden><span>⤳</span><b>Autoplan inteligente</b><small>Varias paradas, menos vueltas</small></button>
@@ -7532,7 +7534,7 @@ const checklist=document.querySelectorAll('#labChecklist [data-test]');let check
 function labPlanText(){const date=document.getElementById('labPlanDate')?.value||'';const title=(document.getElementById('labPlanName')?.value||'Mi plan Me Renta Mazo').trim();const people=document.getElementById('labPeople')?.value||'2';let out=`${title}\n${date?`Fecha: ${date}\n`:''}Personas: ${people}\n\n`;if(!labPlan.length)out+='Todavía no hay paradas en el itinerario.';labPlan.forEach((it,i)=>{const d=labPlace(it.name);out+=`${i+1}. ${it.time?it.time+' · ':''}${it.name}\n   ${d?.z||'Madrid'} · ${d?.p||'Precio por confirmar'}${d?' · '+rentaSellosText(d,1):''}\n   ${mapLinks(it.name,d?.z).gmapsView}\n`;if(it.note)out+=`   Nota: ${it.note}\n`;});out+=`\nPresupuesto orientativo: ${document.getElementById('labBudgetPerPerson')?.value||60} € por persona`;return out}
 async function labShare(){const txt=labPlanText();try{if(navigator.share){await navigator.share({title:document.getElementById('labPlanName').value||'Mi plan Me Renta Mazo',text:txt});labToast('Panel de compartir abierto')}else{await labCopy(txt);labToast('Plan copiado para compartir')}}catch(e){if(e.name!=='AbortError'){labCopy(txt);labToast('Plan copiado para compartir')}}}
 async function labCopy(txt){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);return true}}catch(e){}const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();if(!ok)prompt('Copia el contenido del plan:',txt);return ok}
-function labDownload(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function labDownload(name,content,type){if(window.rentaArchivo){window.rentaArchivo(name,content);return}const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function labExport(){const payload={app:'ME RENTA MAZO',version:6,exportedAt:new Date().toISOString(),plan:labPlan,compare:labCompare,visited:[...labVisited],notes:labNotes,ratings:labRatings,votes:labVotes,checklist:labChecklist,settings:labLoad().settings||{}};labDownload('radar-planes-copia.json',JSON.stringify(payload,null,2),'application/json');labToast('Copia de seguridad descargada')}
 function labExportJournal(){const payload={visited:[...labVisited],notes:labNotes,ratings:labRatings,exportedAt:new Date().toISOString()};labDownload('radar-diario.json',JSON.stringify(payload,null,2),'application/json')}
 function labExportICS(){if(!labPlan.length){labToast('Añade alguna parada antes de exportar');return}const date=document.getElementById('labPlanDate').value||new Date().toISOString().slice(0,10);const start=document.getElementById('labStartTime').value||'19:30';const base=new Date(`${date}T${start}:00`);const stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');const esc=x=>String(x||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');let events='';let cursor=new Date(base);labPlan.forEach((it,i)=>{const t=it.time?new Date(`${date}T${it.time}:00`):new Date(cursor);if(i===0&&!it.time)cursor=new Date(base);const end=new Date(t.getTime()+90*60000);const d=labPlace(it.name);events+=`BEGIN:VEVENT\r\nUID:radar-${Date.now()}-${i}@radarplanes\r\nDTSTAMP:${stamp(new Date())}\r\nDTSTART:${stamp(t)}\r\nDTEND:${stamp(end)}\r\nSUMMARY:${esc(it.name)}\r\nLOCATION:${esc(d?.z||'Madrid')}\r\nDESCRIPTION:${esc((it.note||'Plan de Me Renta Mazo')+'\\n'+mapLinks(it.name,d?.z).gmapsView)}\r\nEND:VEVENT\r\n`;cursor=new Date(end.getTime()+15*60000)});const ics=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//RADAR PLANES//ES\r\nCALSCALE:GREGORIAN\r\n${events}END:VCALENDAR\r\n`;labDownload('radar-plan.ics',ics,'text/calendar;charset=utf-8');labToast('Archivo de calendario descargado')}
@@ -8918,7 +8920,7 @@ window.addEventListener('load',()=>setTimeout(function enlaza(){if(typeof radarM
 #rntAviso .ok{font-size:15px;line-height:1.5;padding:8px 0}
 #mapStatus:empty,#resultsCount,#rentaLocalCount:empty{display:none!important}
 #rentaOffline{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9000;background:#111;color:#fff;border-radius:12px;padding:10px 14px;font-size:13px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-html.es-app .install-hint,html.es-app #rentaInstall{display:none!important}
+html.es-app .install-hint,html.es-app #rentaInstall,html.es-app body header.top .header-tools #headerCuentaBtn#headerCuentaBtn,html.es-app [data-cuenta],html.es-app [data-cuenta-borrar]{display:none!important}
 .rnt-destaca{outline:3px solid #c8102e;outline-offset:3px;border-radius:14px}
 #headerCuentaBtn[hidden],[data-app-finde][hidden],[data-cuenta][hidden],[data-cuenta-borrar][hidden]{display:none!important}
 .pd-retoques{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.pd-retoques .chip{min-height:36px;cursor:pointer}
@@ -9090,7 +9092,8 @@ const CLAVES = ['radar-favorites','renta-mis-sitios','radar-match-v1','radar-col
 const $b = s => document.querySelector(s);
 const btn = $b('[data-cuenta]'), btnBorrar = $b('[data-cuenta-borrar]');
 const aviso = t => { const el=document.createElement('div'); el.className='renta-toast'; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),3400); };
-if(RENTA_FIREBASE && btn){
+// En la app de iPhone no hay cuentas: todo se guarda en el propio iPhone (ver renta-datos-locales)
+if(RENTA_FIREBASE && btn && !window.RENTA_NATIVO){
   btn.hidden = false;
   const top = $b('#headerCuentaBtn');
   if(top){ top.hidden = false; top.addEventListener('click', ()=>{ if(typeof switchTab==='function') switchTab('radarlab'); setTimeout(()=>{ btn.scrollIntoView({behavior:'smooth', block:'center'}); btn.classList.add('rnt-destaca'); setTimeout(()=>btn.classList.remove('rnt-destaca'),1600); }, 120); }); }
@@ -9236,6 +9239,59 @@ if(RENTA_FIREBASE && btn){
   }catch(e){}
   if(localStorage.getItem('renta-cuenta')==='1') conectar();
 }
+</script>
+<script id="renta-datos-locales">
+// Tus datos sin cuenta: se guardan en el móvil. En la app de iPhone hay además una segunda copia en el almacén propio de iOS
+// (entra en la copia de seguridad del iPhone), por si el sistema limpiara los datos web. Y en web y app se puede guardar un archivo.
+(function(){
+  const CLAVES = ['radar-favorites','renta-mis-sitios','radar-match-v1','radar-collections-v1','radar-plan-history-v1','radar-smart-plan-v1','renta-votaciones-v1','radar-v6-lab','renta-pasaporte-v1','renta-ciegas-v1','renta-v2','radar-theme'];
+  const aviso = t => { const el=document.createElement('div'); el.className='renta-toast'; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),3400); };
+  const P = window.RENTA_NATIVO && window.Capacitor.Plugins || {};
+  const PREF = P.Preferences, F = P.Filesystem, S = P.Share;
+  if(window.RENTA_NATIVO) document.querySelectorAll('#headerCuentaBtn,[data-cuenta],[data-cuenta-borrar]').forEach(e=>e.remove());   // en la app no hay cuentas
+  if(PREF){
+    const orig = Storage.prototype.setItem, borra = Storage.prototype.removeItem;
+    Storage.prototype.setItem = function(k, v){ orig.call(this, k, v); if(this===localStorage && CLAVES.includes(k)) PREF.set({key:k, value:String(v)}).catch(()=>{}); };
+    Storage.prototype.removeItem = function(k){ borra.call(this, k); if(this===localStorage && CLAVES.includes(k)) PREF.remove({key:k}).catch(()=>{}); };
+    (async()=>{
+      let vuelve = false;
+      for(const k of CLAVES){
+        try{
+          const aqui = localStorage.getItem(k);
+          if(aqui!=null){ await PREF.set({key:k, value:aqui}); continue; }
+          const {value} = await PREF.get({key:k});
+          if(value!=null){ orig.call(localStorage, k, value); vuelve = true; }
+        }catch(e){}
+      }
+      if(vuelve && !sessionStorage.getItem('renta-recuperado')){ sessionStorage.setItem('renta-recuperado','1'); location.reload(); }
+    })();
+  }
+  // Dentro de la app no hay carpeta de descargas: el archivo se escribe y se abre la hoja de iOS («Guardar en Archivos», AirDrop…)
+  if(F && S) window.rentaArchivo = async (nombre, contenido) => {
+    try{ const {uri} = await F.writeFile({path:nombre, data:contenido, directory:'CACHE', encoding:'utf8'}); await S.share({title:nombre, files:[uri]}); }
+    catch(e){ if(!/cancel/i.test((e && e.message)||'')) aviso('No se pudo guardar el archivo.'); }
+  };
+  document.addEventListener('click', e=>{
+    if(e.target.closest('[data-copia-guardar]')){
+      const datos = {}; CLAVES.forEach(k=>{ const v = localStorage.getItem(k); if(v!=null) datos[k] = v; });
+      const txt = JSON.stringify({app:'Me Renta Mazo', tipo:'copia', version:1, fecha:new Date().toISOString(), datos}, null, 1), nombre = 'me-renta-mazo-copia.json';
+      if(window.rentaArchivo) window.rentaArchivo(nombre, txt); else { labDownload(nombre, txt, 'application/json'); aviso('Copia descargada.'); }
+    }
+    if(e.target.closest('[data-copia-abrir]')){
+      const i = document.createElement('input'); i.type='file'; i.accept='.json,application/json';
+      i.addEventListener('change', async ()=>{
+        const f = i.files && i.files[0]; if(!f) return;
+        try{
+          const c = JSON.parse(await f.text()); if(c.tipo!=='copia' || !c.datos) throw new Error('formato');
+          const k = Object.keys(c.datos).filter(x=>CLAVES.includes(x) && typeof c.datos[x]==='string'); if(!k.length) throw new Error('vacía');
+          if(!confirm('Se sustituirán los favoritos, planes y sitios de este móvil por los de la copia. ¿Continuar?')) return;
+          k.forEach(x=>localStorage.setItem(x, c.datos[x])); aviso('Copia recuperada.'); setTimeout(()=>location.reload(), 900);
+        }catch(err){ aviso('Ese archivo no es una copia de Me Renta Mazo.'); }
+      });
+      i.click();
+    }
+  });
+})();
 </script>
 <script id="renta-imagenes-app">
 // App de iPhone: al volver desde Chrome/Safari (p. ej. tras entrar con Google) iOS a veces no entrega las imágenes
@@ -9456,7 +9512,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v103';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v104';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

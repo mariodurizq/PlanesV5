@@ -41,17 +41,20 @@ PÍDEME LO QUE QUIERAS
 • Cada parada trae otras opciones de la zona para cambiarla con un toque
 
 SITIOS QUE RENTAN
-• Una selección propia de restaurantes, bares, coctelerías, rooftops, shishas y discotecas de Madrid
+• Una selección propia de restaurantes, bares, coctelerías, rooftops y discotecas de Madrid
 • Mapa con todos los sitios, filtros por tipo de cocina y capas de museos, mercados y discotecas
-• Horarios: no te recomienda lo que está cerrado a esa hora
+• Tiene en cuenta los horarios conocidos de cada sitio (confírmalos antes de ir)
 
 HECHO PARA EL IPHONE
 • Te avisa una hora antes de que empiece tu plan
 • Avisos opcionales con ideas para el finde
-• Comparte planes por WhatsApp con la hoja de compartir de iOS
+• Comparte planes con la hoja de compartir de iOS
+• Tus favoritos y planes se guardan en tu iPhone, sin crear cuenta, y puedes sacar una copia en un archivo
 • Funciona sin conexión con tu lista y Pídeme
 
 Sin registro, sin publicidad y sin rastreo.
+
+Los horarios y precios son orientativos.
 ```
 
 ## Notas para el revisor (App Review Information → Notes)
@@ -60,9 +63,10 @@ Sin registro, sin publicidad y sin rastreo.
 Me Renta Mazo is a curated guide and plan builder for Madrid (Spain). The app content is bundled inside the app and works offline.
 
 Native features:
-- Local notifications: in the "Pídeme" tab, type for example "cena y copas en Malasaña el sábado", tap "Pensar" and then "🔔 Avisarme antes del plan" to get a reminder one hour before the plan starts. In "Tu espacio" you can turn on a weekly "Ideas para el finde" reminder (Fridays 18:00).
+- Local notifications: in the "Pídeme" tab, type for example "cena y copas en Malasaña el sábado", tap "Pensar" and then "🔔 Avisarme antes del plan" to get a reminder one hour before the plan starts. In the "Tú" tab you can turn on a weekly "Ideas para el finde" reminder (Fridays 18:00).
 - Native iOS share sheet for plans and places.
 - Location (only when in use) to show places near the user. Location is never stored or sent anywhere.
+- User data (favorites, plans) is stored on the device with native storage; it can be exported to a file and restored from "Tú". There are no accounts or sign-in in the app.
 - Haptic feedback, offline banner and the merentamazo:// URL scheme.
 
 No login is required. No ads, no tracking, no in-app purchases.

@@ -43,4 +43,56 @@ def estado():
         print('  Compilación elegida:', bool(uno(api('GET', f'/v1/appStoreVersions/{v["id"]}/build', ok=False))))
     print('Precio:', bool(uno(api('GET', f'/v1/apps/{a["id"]}/appPriceSchedule', ok=False))), '· Disponibilidad:', bool(uno(api('GET', f'/v1/apps/{a["id"]}/appAvailabilityV2', ok=False))))
     for r in (api('GET', '/v1/reviewSubmissions', ok=False, **{'filter[app]': a['id']}) or {}).get('data', []): print('Envío:', r['attributes'])
-if __name__ == '__main__': {'estado': estado}[sys.argv[1]]()
+def textos():
+    t = open('app/APP_STORE.md', encoding='utf8').read(); f = lambda h: re.search(r'## ' + re.escape(h) + r'.*?```\n(.*?)\n```', t, re.S).group(1).strip()
+    d = {'keywords': f('Palabras clave'), 'promotionalText': f('Texto promocional'), 'description': f('Descripción'), 'notas': f('Notas para el revisor')}
+    assert len(d['keywords']) <= 100 and len(d['promotionalText']) <= 170 and len(d['description']) <= 4000 and len(d['notas']) <= 4000; return d
+def rel(tipo, i): return {'data': {'type': tipo, 'id': i}}
+def cambia(tipo, i, at=None, rl=None, ok=True): return api('PATCH', f'/v1/{tipo}/{i}', {'data': {'type': tipo, 'id': i, **({'attributes': at} if at else {}), **({'relationships': rl} if rl else {})}}, ok=ok)
+def ficha():
+    a = app(); v = version(a); T = textos(); i = [x for x in api('GET', f'/v1/apps/{a["id"]}/appInfos')['data'] if (x['attributes'].get('state') or x['attributes'].get('appStoreState')) == 'PREPARE_FOR_SUBMISSION'][0]
+    l = [x for x in api('GET', f'/v1/appInfos/{i["id"]}/appInfoLocalizations')['data'] if x['attributes']['locale'] == 'es-ES'][0]
+    cambia('appInfoLocalizations', l['id'], {'subtitle': 'Planes y sitios que rentan', 'privacyPolicyUrl': 'https://merentamazo.com/legal.html#privacidad'}); print('✔ subtítulo y privacidad')
+    cambia('appInfos', i['id'], rl={'primaryCategory': rel('appCategories', 'FOOD_AND_DRINK'), 'secondaryCategory': rel('appCategories', 'TRAVEL')}); print('✔ categorías')
+    # Edad: es una guía de bares, copas y shishas, así que las referencias a alcohol y tabaco se declaran frecuentes
+    e = uno(api('GET', f'/v1/appInfos/{i["id"]}/ageRatingDeclaration')); at = e['attributes']
+    nivel = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealisticProlongedGraphicOrSadistic', 'violenceRealistic', 'datingAndRelationships']
+    si = ['advertising', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'unrestrictedWebAccess', 'userGeneratedContent', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted']
+    for k in [k for k in nivel + si if k in at]:
+        valor = ('FREQUENT_OR_INTENSE' if k.startswith('alcohol') else 'NONE') if k in nivel else False
+        cambia('ageRatingDeclarations', e['id'], {k: valor}, ok=False)
+    print('✔ edad; sin contestar:', [k for k, x in uno(api('GET', f'/v1/appInfos/{i["id"]}/ageRatingDeclaration'))['attributes'].items() if x is None])
+    cambia('appStoreVersions', v['id'], {'copyright': '2026 Mario', 'releaseType': 'AFTER_APPROVAL'})
+    vl = [x for x in api('GET', f'/v1/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')['data'] if x['attributes']['locale'] == 'es-ES'][0]
+    cambia('appStoreVersionLocalizations', vl['id'], {'description': T['description'], 'keywords': T['keywords'], 'promotionalText': T['promotionalText'], 'supportUrl': 'https://merentamazo.com/legal.html', 'marketingUrl': 'https://merentamazo.com/'}); print('✔ textos')
+    d = uno(api('GET', f'/v1/appStoreVersions/{v["id"]}/appStoreReviewDetail', ok=False)); n = {'notes': T['notas'], 'demoAccountRequired': False}
+    if d: cambia('appStoreReviewDetails', d['id'], n, ok=False)
+    else: api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': n, 'relationships': {'appStoreVersion': rel('appStoreVersions', v['id'])}}}, ok=False)
+    print('✔ notas para el revisor')
+    if not uno(api('GET', f'/v1/apps/{a["id"]}/appAvailabilityV2', ok=False)):   # de momento, solo España
+        terr = [x['id'] for x in api('GET', '/v1/territories', limit=200)['data']]
+        api('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False}, 'relationships': {'app': rel('apps', a['id']), 'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${' + t + '}'} for t in terr]}}},
+            'included': [{'type': 'territoryAvailabilities', 'id': '${' + t + '}', 'attributes': {'available': t == 'ESP'}, 'relationships': {'territory': rel('territories', t)}} for t in terr]}, ok=False)
+    print('✔ disponibilidad')
+    capturas(vl['id']); compilacion(a, v)
+def capturas(vl):
+    fotos = sorted(glob.glob('capturas/*.png'))
+    if not fotos: print('· sin capturas nuevas'); return
+    s = [x for x in api('GET', f'/v1/appStoreVersionLocalizations/{vl}/appScreenshotSets')['data'] if x['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67']
+    s = s[0] if s else api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'}, 'relationships': {'appStoreVersionLocalization': rel('appStoreVersionLocalizations', vl)}}})['data']
+    for x in api('GET', f'/v1/appScreenshotSets/{s["id"]}/appScreenshots')['data']: api('DELETE', f'/v1/appScreenshots/{x["id"]}')
+    ids = []
+    for f in fotos:
+        b = open(f, 'rb').read()
+        c = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(b)}, 'relationships': {'appScreenshotSet': rel('appScreenshotSets', s['id'])}}})['data']
+        for o in c['attributes']['uploadOperations']:
+            requests.request(o['method'], o['url'], data=b[o['offset']:o['offset'] + o['length']], headers={h['name']: h['value'] for h in o['requestHeaders']}, timeout=120).raise_for_status()
+        cambia('appScreenshots', c['id'], {'uploaded': True, 'sourceFileChecksum': hashlib.md5(b).hexdigest()}); ids.append(c['id'])
+    for _ in range(20):
+        time.sleep(6); e = [api('GET', f'/v1/appScreenshots/{i}')['data']['attributes']['assetDeliveryState'] for i in ids]
+        if all(x['state'] in ('COMPLETE', 'FAILED') for x in e): break
+    print('✔ capturas:', [(x['state'], x.get('errors')) for x in e])
+def compilacion(a, v):
+    b = [x for x in build(a) if x['attributes']['processingState'] == 'VALID']
+    if b: api('PATCH', f'/v1/appStoreVersions/{v["id"]}/relationships/build', {'data': {'type': 'builds', 'id': b[0]['id']}}); print('✔ compilación elegida:', b[0]['attributes']['version'])
+if __name__ == '__main__': {'estado': estado, 'ficha': ficha}[sys.argv[1]]()

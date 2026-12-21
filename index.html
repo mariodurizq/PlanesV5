@@ -9637,7 +9637,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v106';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v107';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -10290,6 +10290,12 @@ header.top .header-tools:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):n
 .agenda-item .agenda-links>a:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i)::after{content:"Ver ↗";font-size:13px;font-weight:700}
 .agenda-item .radar-nav-row:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){grid-column:1/-1;margin-top:8px!important}
 .renta-agenda-list:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){gap:8px!important}
+/* Tarjetas de Pídeme: margen interior y «Más» cerrado hasta que se pulsa */
+#pideResults .venue:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){padding:13px 13px 14px!important;box-sizing:border-box}
+#pideResults .venue>.row1:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){padding:0!important}
+.mapbtns[hidden]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){display:none!important}
+#pideResults .venue+.venue:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){margin-top:10px!important}
+#pideResults .pd-num:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){color:#fff!important}
 </style>
 </body>
 </html>

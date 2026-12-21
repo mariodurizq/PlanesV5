@@ -4688,10 +4688,11 @@ const PD_OSM = (()=>{
   add('realidad virtual', O(/realidad virtual|virtual|\bvr\b/, null));
   add('videojuegos|arcade', O(/arcade|recreativ|gaming/, t=>t.leisure==='amusement_arcade'));
   add('parque de atracciones', O(/parque de atracciones|parque warner/, t=>t.tourism==='theme_park'));
-  add('zoo|acuario', O(/^zoo\b|faunia/, t=>/^(zoo|aquarium)$/.test(t.tourism||'')));
+  add('zoo', O(/^zoo aquarium|^zoo de madrid|^faunia$/, null));   // en Madrid solo hay dos: el Zoo y Faunia
+  add('acuario', O(/^zoo aquarium|^zoo de madrid|^atlantis aquarium/, null));
   add('paintball|paint ball|laser tag', O(/paint ?ball|laser/, t=>/paintball|laser_tag/.test(t.sport||''), {no:/cl[ií]nic|depil/}));
   add('ceramica|taller', O(/cer[aá]mica|alfarer/, null));
-  add('patinar|patinaje|pista de hielo', O(/pista de hielo|ice rink|patinaj/, t=>t.leisure==='ice_rink'));
+  add('patinar|patinaje|pista de hielo', O(/pista de hielo|pabellon de hielo|palacio de hielo|ice rink|patinaje/, null, {no:/letras|mk2|cine/}));
   add('camas elasticas', O(/trampol|jump|urban planet/, t=>t.leisure==='trampoline_park'));
   add('planetario', O(/^planetario/, t=>t.amenity==='planetarium'));
   add('ping pong', O(/ping ?pong/, t=>/table_tennis/.test(t.sport||'')));
@@ -6485,7 +6486,9 @@ async function pdEventsFor(p){
   const intent = (otherWants ? new RegExp(strong).test(tx) : PD_EV_INTENT.test(tx)) && !/\b(sitio|restaurante|bar|local) (de|con) (cine|teatro)\b/.test(tx);
   const evWords = PD_EV_CATS.filter(([,re])=>re.test(text)).map(([c])=>c);
   const dated = /\b(hoy|manana|finde|fin de semana|sabado|domingo|viernes|esta semana|esta tarde|esta noche)\b/.test(text);
-  if(!(intent || (evWords.includes('Infantil') && !otherWants) || (evWords.some(c=>c!=='Infantil') && dated))) return null;
+  // «ir al zoo con niños»: quieren el zoo, no un taller infantil
+  const sitioConcreto = p.subs.some(x=>x.on==='ocio' && x.dish && !x.implicito);
+  if(!(intent || (evWords.includes('Infantil') && !otherWants && !sitioConcreto) || (evWords.some(c=>c!=='Infantil') && dated))) return null;
   const evRes = PD_EV_CATS.filter(([c])=>evWords.includes(c)).map(([,re])=>re);
   const all = await pdLoadEventos(); if(!all.length) return null;
   const [a,b,label] = pdEvRange(text);
@@ -9453,7 +9456,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v102';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v103';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

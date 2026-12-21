@@ -1,6 +1,6 @@
 # Batería de Pídeme
 
-`300.txt` son las peticiones con las que se afinó el buscador; `80.txt`, otras distintas para comprobar que no se ajustó solo a las primeras.
+`300.txt` son las peticiones con las que se afinó el buscador; `80.txt`, otras distintas para comprobar que no se ajustó solo a las primeras; `500.txt`, otras 500 nuevas (21 dic 2026).
 Formato: `pregunta || clave=valor; …` (w = tipos, pl = zona, m = L lista / P plan / E eventos, must = lo que deben decir los sitios).
 
     python3 -m http.server 8099 --bind 127.0.0.1 &

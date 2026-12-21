@@ -100,6 +100,8 @@ def enviar():
     # Envío a revisión: solo a mano y con la confirmación escrita en CONFIRMO. Apple lo rechaza si falta algo de la ficha.
     if os.environ.get('CONFIRMO') != 'ENVIAR': sys.exit('✘ Falta escribir ENVIAR en «confirmo». No se ha enviado nada.')
     a = app(); v = version(a)
+    # Usa mapas (OpenStreetMap, CARTO), agenda del Ayuntamiento y fotos con licencia libre; las de los locales no salen en la app
+    cambia('apps', a['id'], {'contentRightsDeclaration': 'USES_THIRD_PARTY_CONTENT'}); print('✔ derechos de contenido')
     r = [x for x in api('GET', '/v1/reviewSubmissions', **{'filter[app]': a['id'], 'filter[platform]': 'IOS'})['data'] if x['attributes']['state'] == 'READY_FOR_REVIEW']
     r = r[0] if r else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': rel('apps', a['id'])}}})['data']
     if not api('GET', f'/v1/reviewSubmissions/{r["id"]}/items')['data']:

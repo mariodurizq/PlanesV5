@@ -24,6 +24,15 @@ jobs:
           sudo apt-get install -y fonts-noto-color-emoji | tail -1
           python3 -m http.server 8080 --bind 127.0.0.1 -d _site >/dev/null 2>&1 & sleep 2
           node tools/capturas_app.js http://127.0.0.1:8080/ capturas
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io, textwrap
+          from PIL import Image
+          F = sorted(glob.glob('capturas/*.png')); W = Image.new('RGB', (len(F) * 350, 739), 'gray')
+          for i, f in enumerate(F): W.paste(Image.open(f).convert('RGB').resize((340, 739)), (i * 350, 0))
+          b = io.BytesIO(); W.save(b, 'JPEG', quality=60)
+          print('\n'.join('MINI ' + x for x in textwrap.wrap(base64.b64encode(b.getvalue()).decode(), 3000)))
+          PY
       - if: ${{ inputs.accion != 'estado' }}
         uses: actions/upload-artifact@v4
         with: { name: capturas, path: capturas }

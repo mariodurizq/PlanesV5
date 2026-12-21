@@ -92,7 +92,7 @@ def capturas(vl):
     print('✔ capturas:', [(x['state'], x.get('errors')) for x in e])
 def compilacion(a, v):
     b = [x for x in build(a) if x['attributes']['processingState'] == 'VALID']
-    MIN = 23   # la 22 y anteriores llevaban el acceso con Google
+    MIN = 33   # la 31 y anteriores cerraban solas las fichas del mapa
     b = [x for x in b if int(x['attributes']['version']) >= MIN]
     if not b: print('✘ la compilación sin cuentas aún se está procesando en Apple')
     if b: api('PATCH', f'/v1/appStoreVersions/{v["id"]}/relationships/build', {'data': {'type': 'builds', 'id': b[0]['id']}}); print('✔ compilación elegida:', b[0]['attributes']['version'])

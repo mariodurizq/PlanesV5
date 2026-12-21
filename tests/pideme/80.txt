@@ -1,0 +1,80 @@
+gyozas en Tetuán || w=asia; pl=Tetuán; m=L; must=gyoz|japon|chin|dumpl
+un buen ramen por Malasaña || w=asia; pl=Malasaña; m=L; must=ramen|japon
+restaurantes turcos || w=mundo; m=L; must=turk|turc|kebab|doner
+comida mexicana barata || w=mex; price=low; m=L; must=mexic|taco
+pasta carbonara || w=ita; m=L; must=ital|pasta|pizz
+pizzería en Vallecas || w=ita; pl=Vallecas; m=L; must=pizz|ital
+burrito para llevar || w=mex; m=L; must=mexic|taco|burrit
+costillas barbacoa || w=carne; m=L; must=barb|bbq|costill|rib|americ
+wok || w=asia; m=L; must=wok|chin|asia
+curry en Embajadores || w=asia; pl=Embajadores|Lavapiés; m=L; must=curry|indi|tandoor|thai
+rabo de toro || w=esp; m=L
+sitio con buen jamón || w=esp; m=L
+fabada || w=esp; m=L; must=astur|fabad
+comida casera en Carabanchel || w=esp,food; pl=Carabanchel; m=L
+empanadas argentinas || w=mundo,carne; m=L; must=empanad|argent
+helados cerca de Ópera || w=cafe; pl=Ópera; m=L; must=helad|gelat|ice.?cream
+tortitas para desayunar || w=cafe; m=L
+croissants || w=cafe; m=L; must=croiss|paste|panad|pastry
+merienda en Argüelles || w=cafe; pl=Argüelles; m=L
+chocolate con churros en Chamberí || w=cafe; pl=Chamberí; m=L; must=churr|chocol
+unos vinos por Cava Baja || w=tapas; pl=La Latina; m=L
+pinchos en Ponzano || w=tapas; pl=Ríos Rosas; m=L
+una caña en Moncloa || w=tapas; pl=Moncloa; m=L
+pub en Salamanca || w=tapas,cock; pl=Salamanca; m=L
+cubatas en Alonso Martínez || w=cock; pl=Alonso Martínez; m=L
+rooftop con piscina || w=roof; m=L
+azotea en Chueca || w=roof; pl=Chueca; m=L
+shisha en Vallecas || w=shisha; pl=Vallecas; m=L
+bailar bachata || w=disco; m=L
+discoteca en Atocha || w=disco; pl=Atocha; m=L
+teatro en Lavapiés mañana || m=E
+jazz este finde || m=EL
+expo de fotografía || m=E
+qué se puede hacer el domingo || m=E; day=domingo
+circo en Navidad || m=E
+escape room en Chamberí || w=ocio; pl=Chamberí; m=L; must=escape
+jugar al billar || w=ocio; m=L; must=billar|pool
+masaje || w=ocio; m=L; must=masaj|massage|spa
+ir al museo con niños || w=ocio; kids=1; m=LPE; must=muse
+planetario || w=ocio; m=L; must=planetar
+cenar por 30€ en Retiro || w=food; pl=Retiro; eur=30; m=L
+cena para dos || w=food; g=2; m=L
+somos 12 para cenar en La Latina || w=food; g=12; pl=La Latina; m=L
+comida familiar en Hortaleza || w=food; kids=1; pl=Hortaleza; m=LP
+cenar mañana a las 21h || w=food; t=21:00; day=mañana; m=L
+quedar a las 8 para cenar en Goya || w=food; t=20:00; pl=Goya; m=L
+comer a las dos y media en Atocha || w=food; t=14:30; pl=Atocha; m=L
+cena a las diez menos cuarto || w=food; t=21:45; m=L
+una copa a las 12 de la noche || w=cock; t=0:00; m=L
+no me apetece pizza ni sushi, cenar en Centro || w=food; pl=Centro; ex=pizza; noitem=pizz|sushi; m=L
+comer sin carne || w=food,mundo; m=L
+cenar sin alcohol || w=food; m=L
+restaurante con estrella michelin en Salamanca || w=food; pl=Salamanca; m=L; must=michelin|estrella|gastro|alta
+sitio especial para pedirle matrimonio || w=food,cock; m=LP
+cena con mis suegros en Chamberí || w=food; pl=Chamberí; m=L; noitem=kebab|smash|foodtruck
+cena romántica barata en Malasaña || w=food; pl=Malasaña; m=L
+italiano y luego copas en Chamberí || w=ita>cock; pl=Chamberí; m=P
+brunch, museo y paseo || w=cafe>ocio>paseo; m=P
+sushi en Chamberí y karaoke después || w=asia>ocio; m=P
+comer paella y tomar algo con vistas || w=esp>roof,esp>cock; m=P
+cañas antes de cenar en Lavapiés || w=tapas>food; pl=Lavapiés; m=P
+copas después de cenar en Chueca || w=food>cock; pl=Chueca; m=P
+concierto y copas el sábado || w=cock; m=P; day=sábado
+plan de viernes noche barato || m=P; day=viernes; price=low
+plan con mi pareja en Salamanca || m=P; pl=Salamanca
+qué hago esta tarde || m=EPL
+plan de mañana por la mañana en Retiro || m=P; pl=Retiro
+paseo por el Retiro y comer || w=paseo>food; m=P
+pasar la noche en Huertas || m=P; pl=Huertas
+ruta de cañas por Lavapiés || w=tapas>tapas>tapas; pl=Lavapiés; m=P
+cenar en San Sebastián de los Reyes || w=food; pl=San Sebastián; m=L
+tapas en Leganés || w=tapas; pl=Leganés; m=L
+comer en Rivas || w=food; pl=Rivas; m=L
+cenar en Alcorcón || w=food; pl=Alcorcón; m=L
+burger en Móstoles || w=burger; pl=Móstoles; m=L; must=burger|hamburg
+algo de comer cerca de Méndez Álvaro || w=food; pl=Méndez Álvaro; m=L
+resturante italiano en salamanca || w=ita; pl=Salamanca; m=L; must=ital|pizz
+quiero comer rico en malasaña || w=food; pl=Malasaña; m=L
+recomiéndame algo para cenar hoy que sea diferente || w=food; m=L
+un sitio donde no haya mucho ruido para cenar en Chamartín || w=food; pl=Chamartín; m=L

@@ -2652,8 +2652,20 @@ html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
       if(!TILES.has(k)) TILES.set(k, fetch('./osm/'+k+'.json').then(r=>r.ok?r.json():[]).catch(()=>[]));
       return TILES.get(k);
     }));
-    return parts.flat();
+    const base = parts.flat();
+    // Se dejan de usar solos en cuanto la descarga mensual de OpenStreetMap traiga el sitio (mismo tipo a menos de 1,5 km)
+    const tipo = t=>t.tourism||t.leisure||t.amenity;
+    const extra = OCIO_FIJO.filter(([la,lo,t])=>dist(lat,lon,la,lo)<=radiusM+1500 && !base.some(b=>tipo(b[2])===tipo(t) && dist(b[0],b[1],la,lo)<1500));
+    return extra.length ? base.concat(extra) : base;
   }
+  const OCIO_FIJO = [
+    [40.4090,-3.7620,{name:'Zoo Aquarium de Madrid', tourism:'zoo', website:'https://www.zoomadrid.com/'}],
+    [40.3915,-3.6120,{name:'Faunia', tourism:'zoo', website:'https://www.faunia.es/'}],
+    [40.4125,-3.7510,{name:'Parque de Atracciones de Madrid', tourism:'theme_park', website:'https://www.parquedeatracciones.es/'}],
+    [40.2310,-3.5930,{name:'Parque Warner Madrid', tourism:'theme_park', website:'https://www.parquewarner.com/'}],
+    [40.3925,-3.6850,{name:'Planetario de Madrid', amenity:'planetarium', website:'https://www.planetmad.es/'}],
+    [40.463141,-3.636102,{name:'Palacio de Hielo', leisure:'ice_rink'}]
+  ];
   // Evalúa los mismos filtros que se mandan a Overpass ( ["amenity"~"^(bar|pub)$"]["cuisine"~"x",i] ) sobre las etiquetas guardadas
   const FCACHE = new Map();
   function compileFilter(f){
@@ -2752,7 +2764,7 @@ html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
     }catch(e){ return {results:null, error:'Mapa abierto no disponible ahora ('+(e.message||e)+')'}; }
   }
 
-  window.RentaFreeSearch = {textSearch: freeTextSearch, findByName: freeFindByName, parseOsmHours, filtersFor, placeFrom, resolveCenter, localSearch, tileIndex, tilesAround};
+  window.RentaFreeSearch = {textSearch: freeTextSearch, findByName: freeFindByName, parseOsmHours, filtersFor, placeFrom, resolveCenter, localSearch, tileIndex, tilesAround, toPlace:(t,lat,lon)=>toPlace(t.name, lat, lon, t, address(t,''))};
   try{ localStorage.removeItem('gmaps_api_key'); }catch(e){}
 })();
 
@@ -4523,6 +4535,18 @@ const PD_MORE_KW = {
   shisha:['fumar','cachimbas','pipa de agua'],
   disco:['perrear','reggaeton','electronica','salir de fiesta','irnos de fiesta','de fiesta','salsa','bachata','latino','bailoteo','discotecas','club nocturno']
 };
+// Palabras que la gente usa y antes no se reconocían (salieron al probar 300 peticiones)
+Object.entries({
+  cafe:['cafeteria','cafeterias','churreria','chocolateria','roscon','panaderia','boba','waffle'],
+  ocio:['karting','karts','patinar','patinaje','pista de hielo','laser tag','paint ball','ceramica','bolera','galeria de arte','sauna','balneario','catacumbas','trampolin','camas elasticas','surf','drag','magia'],
+  tapas:['sidreria','sidra','irlandes','irish','cerveza artesan','bodega','picotear','tardeo','bar de vinos'],
+  esp:['arroces','cachopo','gazpacho','salmorejo','fabada','andaluza','gallega','asturiana','vasca','rabo de toro','lechazo'],
+  asia:['hot pot','fideos','noodles','japo'],
+  mundo:['turco','turca','turcos','turcas','rusa','rusos'],
+  cock:['cubata','cubatas','chupito','pelotazo','copazo'],
+  food:['hambre','ceno','cenamos','comemos','cenita','comidita','papear','michelin','alta cocina','estrella','pollo','picante','gourmet','bufe','buffet','comida rapida','algo rapido','fast food'],
+  ita:['pizzer','spaghetti','espagueti','ravioli','gnocchi','noqui']
+}).forEach(([id,l])=>{ PD_MORE_KW[id] = (PD_MORE_KW[id]||[]).concat(l); });
 PD_CATS.forEach(c=>{ (PD_MORE_KW[c.id]||[]).forEach(k=>{ if(!c.kw.includes(k)) c.kw.push(k); }); });
 // Platos/actividades concretas: si aparecen, se filtra por ellos (no solo por la categoría)
 const PD_DISH = {
@@ -4536,8 +4560,145 @@ const PD_DISH = {
   ita:['lasagna','carbonara','burrata','tiramisu','focaccia','calzone'],
   cock:['gintonic','tequila','pisco','sake','champagne','wine bar']
 };
+Object.entries({
+  cafe:['churreria','chocolateria','roscon','boba','waffle','pasteleria','panaderia'],
+  ocio:['senderismo','mirador','bolera','billar','zoo','acuario','parque de atracciones','paintball','paint ball','laser tag','karts','patinar','patinaje','pista de hielo','ceramica','sauna','balneario','planetario','camas elasticas','magia'],
+  tapas:['sidreria','sidra','irlandes','irish','cerveza artesan[a-z]*','picoteo','bar de vinos','bodega','bocadillo de calamares'],
+  esp:['arroces','cachopo','gazpacho','salmorejo','fabada','gallega','asturiana','vasca','andaluza','lechazo'],
+  food:['pollo','picante','buffet','bufe'],
+  mundo:['kebab'],
+  cock:['speakeasy'],
+  disco:['salsa','bachata','techno','electronica']
+}).forEach(([id,l])=>{ PD_DISH[id] = (PD_DISH[id]||[]).concat(l.filter(x=>!(PD_DISH[id]||[]).includes(x))); });
 // raíz de búsqueda (para encontrar "marisquería" con "marisco", "ostras" con "ostra"...)
-const PD_DISH_STEM = {tapeo:'tapa',tapas:'tapa',raciones:'racion',marisqueria:'marisc',marisco:'marisc',arroceria:'arroc',heladeria:'helad',helado:'helad',celiaco:'gluten','sin gluten':'gluten',costillas:'costill',barbacoa:'barbac',bbq:'barbac',croqueta:'croquet',tablao:'flamenco',museo:'muse',rocodromo:'escalad',escalada:'escalad',dumpling:'dumpl',gyoza:'gyoz',empanada:'empanad',vermut:'vermu',vermouth:'vermu'};
+const PD_DISH_STEM = {tapeo:'tapa',tapas:'tapa',raciones:'racion',marisqueria:'marisc',marisco:'marisc',arroceria:'arroc',heladeria:'helad',helado:'helad',celiaco:'gluten','sin gluten':'gluten',costillas:'costill',barbacoa:'barbac',bbq:'barbac',croqueta:'croquet',tablao:'flamenco',museo:'muse',rocodromo:'escalad',escalada:'escalad',dumpling:'dumpl',gyoza:'gyoz',empanada:'empanad',vermut:'vermu',vermouth:'vermu',cachopo:'cachop',senderismo:'parque',mirador:'parque',arroces:'arroc',paella:'paella',churreria:'churr',churros:'churr',bolera:'boler',bolos:'boler',karts:'kart',karting:'kart',patinar:'patin',patinaje:'patin','pista de hielo':'hielo','paint ball':'paintball',irlandes:'irland',irish:'irish',sidreria:'sidr',sidra:'sidr',gallego:'galleg',gallega:'galleg',asturiano:'asturian',asturiana:'asturian',vasco:'vasc',vasca:'vasc',andaluz:'andalu',andaluza:'andalu','parque de atracciones':'parque de atracc','tarta de queso':'tarta de queso',cheesecake:'cheesecake','bocadillo de calamares':'calamar',calamares:'calamar',picoteo:'tapa',bufe:'buf',ostra:'ostra',billar:'billar',zoo:'zoo',jazz:'jazz'};
+// Cómo se reconoce cada cocina, plato o actividad en los locales de OpenStreetMap ya descargados:
+// c = etiqueta de cocina · n = nombre · t = otras etiquetas · no = nombres que confunden · alt = si nadie lo anuncia, la cocina donde es normal encontrarlo
+const PD_OSM = (()=>{
+  const m = {}, add = (ks, o)=>ks.split('|').forEach(k=>m[k]=o);
+  const COM = '^(restaurant|bar|pub|cafe|fast_food|ice_cream|food_court|biergarten)$';
+  add('japonesa', {c:/japan|japon|sushi|ramen/, n:/sushi|ramen|izakaya|japon/});
+  add('sushi|omakase|nikkei', {c:/sushi|japan|nikkei/, n:/sushi/});
+  add('ramen|udon', {c:/ramen|noodle/, n:/ramen|udon/});
+  add('china', {c:/chin|sichuan|hot_?pot|shangh/, n:/\bchin[ao]|dim sum|dumpling|pekin|shangh|cant[oó]n/});
+  add('dim sum|dumpling|gyoza|wok|bao', {c:/dim_sum|dumpling|chinese/, n:/dim ?sum|dumpling|gyoza|\bbao|\bwok/});
+  add('coreana|kimchi|bibimbap', {c:/korea/, n:/corea|korea|seoul/});
+  add('tailandesa|pad thai', {c:/thai/, n:/\bthai|tailand/});
+  add('vietnamita|pho', {c:/vietnam/, n:/vietnam|\bpho\b/});
+  add('india|curry', {c:/indian|hindu|curry|pakistan|bangla/, n:/\bindia|\bindu|hindu|tandoor|masala|curry|\btaj /});
+  add('peruana|ceviche', {c:/peru|chifa|nikkei/, n:/\bperu|cevich|cebich|limen/});
+  add('griega|moussaka', {c:/greek|grieg/, n:/grieg|greek|gyros|souvlak/});
+  add('marroquí|cuscus|tajine', {c:/morocc|marroq|maghreb/, n:/marroq|marrakech|magreb|tajin|cuscus|couscous|\bfez\b/});
+  add('venezolana|arepa', {c:/venez|arepa/, n:/venez|arep|cachap/});
+  add('colombiana', {c:/colomb/, n:/colomb|\bpaisa\b/});
+  add('cubana', {c:/cuba/, n:/cuban|\bcuba\b|habana|bodeguita/});
+  add('brasileña|feijoada', {c:/brazil|brasil/, n:/brasil|rodizio|churrascaria|\ba[cç]a[ií]\b/});
+  add('francesa', {c:/french|breton|franc|savory_pancake/, n:/\bbistrot|brasserie|creperie|crêperie|frances/});
+  add('fondue|raclette', {c:/fondue|swiss|raclette/, n:/fondue|raclette|\bsuiz/});
+  add('portuguesa', {c:/portug/, n:/portug|bacalhau/});
+  add('alemana', {c:/german|sausage/, n:/aleman|\bbier(garten|haus|stub)|codillo|bavier/});
+  add('nepalí', {c:/nepal|tibet/, n:/nepal|himala|kathmandu|everest|tibet/});
+  add('etíope', {c:/ethiop|eritre/, n:/etiop|abis[ií]nia|mesob/});
+  add('georgiana', {c:/georgian/, n:/georgia|khinkal|khachap/});
+  add('hawaiana/poke|poke', {c:/poke|hawai/, n:/\bpok[eé]/, no:/pokemon/});
+  add('filipina', {c:/filipin/, n:/filipin|manila/});
+  add('israelí', {c:/israel/, n:/israel|tel aviv|sabich/});
+  add('persa', {c:/persia|iran/, n:/persa|teher/});
+  add('rusa/ucraniana', {c:/russian|ukrain/, n:/\brus[ao]\b|ucran|pelmen/});
+  add('turca|kebab|shawarma', {c:/kebab|turk|doner/, n:/kebab|kebap|d[oö]ner|durum|shawarma/});
+  add('africana', {c:/africa|senegal|niger/, n:/african|senegal/});
+  add('caribeña', {c:/caribb|dominic|puerto/, n:/caribe|dominican/});
+  add('americana', {c:/american|diner|tex-?mex/, n:/american|\bdiner\b/});
+  add('malaya/indonesia', {c:/malay|indones|singap/, n:/malasi|indones|satay/});
+  add('argentina', {c:/argentin/, n:/argentin|\bpampa/});
+  add('marisco/pescado|marisco|marisqueria|ostra', {c:/seafood|^fish|;fish/, n:/marisq|marisc|ostr[ae]|pescad/});
+  add('árabe/libanesa|falafel|hummus', {c:/leban|arab|middle_east|falafel/, n:/liban|arab[ei]|falafel|beirut|damas/});
+  add('vegana/vegetariana', {c:/vegan|vegetarian/, n:/vegan|vegetarian|\bveggie/, t:t=>/yes|only/.test(t['diet:vegan']||'') || /only/.test(t['diet:vegetarian']||''), solo:1});
+  add('sin gluten|celiaco', {c:/gluten/, n:/sin gluten|gluten ?free|celiac/, t:t=>/yes|only/.test(t['diet:gluten_free']||''), solo:1});
+  add('comida rápida', {c:/burger|kebab|sandwich|pizza|hot_dog|chicken/, a:/^fast_food$/, y:1});
+  add('alta cocina', {c:/fine_dining|creative/, n:/michelin/});
+  add('smash', {n:/smash/, alt:{c:/burger/}});
+  add('saludable', {c:/salad|poke|organic|healthy|vegan/, n:/healthy|honest greens|ensalad|poke|green|\bbowl/, no:/evergreen|green ?wich|irish/});
+  add('salsa|bachata', {n:/\bsalsa|bachata|az[uú]car|tropical|\bson\b/, a:/^(nightclub|bar|pub)$/});
+  add('techno|electronica', {n:/techno|mondo|fabrik|laster|specka|electr[oó]nic/, a:/^(nightclub|bar|pub|music_venue)$/});
+  add('pasteleria|panaderia', {c:/pastry|patisserie|bakery/, n:/pasteler|patiss|panader|boulang|obrador/, t:t=>t.shop==='pastry'});
+  // platos
+  add('churros|churreria|chocolateria', {c:/churro|chocolate/, n:/churrer|chocolater/});
+  add('gofre|waffle|crepe|tortitas|pancake', {c:/waffle|crepe|pancake|gofre/, n:/gofre|waffle|crep|pancake/});
+  add('helado|heladeria', {c:/ice_cream|gelato|frozen_yogurt/, n:/helad|gelat/, t:t=>t.amenity==='ice_cream'||t.shop==='ice_cream'});
+  add('tarta de queso|cheesecake', {c:/cheesecake/, n:/cheesecake|tartas? de queso/, alt:{c:/cake|pastry/, n:/tarta|pasteler/}});
+  add('matcha', {n:/matcha/, alt:{c:/\btea|bubble_tea/, n:/\btea\b|teter[ií]a/}});
+  add('bubble tea|boba', {c:/bubble_tea/, n:/bubble|\bboba/, t:t=>t.shop==='bubble_tea'});
+  add('cafe de especialidad', {n:/specialty|especialidad|roaster|coffee lab|toma cafe|hola coffee|misi[oó]n cafe/, c:/coffee_shop/, no:/starbucks|dunkin|tim hortons|mccaf|costa coffee|granier|manolo bakes|cinnabon/});
+  add('croissant|reposteria', {c:/pastry|patisserie/, n:/croissant|pasteler|patiss/, t:t=>t.shop==='pastry'});
+  add('roscon', {n:/roscon/, alt:{n:/pasteler|confiter|horno|bombon/, c:/pastry/, t:t=>t.shop==='pastry'}});
+  add('sidreria|sidra', {n:/sidrer|\bsidra/, c:/cider/, alt:{c:/asturi/}});
+  add('cachopo|fabada|asturiano|asturiana', {c:/asturi/, n:/cachop|asturi|\bllagar/});
+  add('gallego|gallega|pulpo', {c:/galic|galleg/, n:/galleg|galicia|pulper|\bpulpo/});
+  add('vasco|vasca|pintxo', {c:/basque|vasc/, n:/vasc[ao]|euskal|pintx|donost/});
+  add('andaluz|andaluza|gazpacho|salmorejo', {c:/andalu/, n:/andalu|salmorej|gazpach|sevillan|gaditan|malague|cordob/});
+  add('paella|arroz|arroces|arroceria', {c:/paella|rice|valencian/, n:/paella|arroz|arroce|arrozal/});
+  add('cocido', {n:/cocido|malacat[ií]n|la bola\b/, alt:{c:/madrile|traditional/, n:/madrile|castiz/}});
+  add('callos', {n:/callos|casquer/, alt:{c:/madrile|traditional/, n:/madrile|castiz/}});
+  add('cochinillo|cordero|lechazo', {c:/castellan|castil/, n:/cochinill|cordero|lechaz|segovian|castellan|horno de asar/, alt:{n:/asador/}});
+  add('tortilla', {c:/tortilla/, n:/tortilla/, no:/mexic/});
+  add('croqueta', {c:/croquet/, n:/croquet/});
+  add('bravas', {n:/\bbravas\b/, alt:{c:/tapas/}});
+  add('calamares|bocadillo de calamares', {n:/calamar/, no:/don calamar/, alt:{n:/bocadill|bocateria/}});
+  add('casa de comidas|menu del dia', {n:/casa de comidas/, alt:{c:/traditional|casera|regional|spanish/, a:/^restaurant$/}});
+  add('pollo', {c:/chicken|pollo/, n:/\bpollo|asador de pollo/});
+  add('picante', {c:/thai|indian|sichuan|korean|mexican/});
+  add('buffet|bufe', {c:/buffet/, n:/buffet|\bbufe/});
+  add('empanada', {c:/empanada/, n:/empanad/});
+  add('chuleton|wagyu', {c:/steak|grill|argentin|barbecue|meat/, n:/chulet|asador|parrill|steak/});
+  add('costillas|barbacoa|bbq', {c:/barbecue|bbq/, n:/barbac|\bbbq|costill|\bribs/});
+  add('vermut|vermouth', {n:/vermu|vermou/, alt:{n:/taberna|bodega/}});
+  add('vinoteca|bar de vinos|wine bar|bodega', {n:/vinotec|\bvinos\b|\bwine|enotec|winery|bodega/, c:/wine/});
+  add('cerveza artesan', {n:/brew|\bcraft|cervecera|cervez\w* artesan/, no:/helad|alfajor/, t:t=>t.microbrewery==='yes'||t.craft==='brewery'});
+  add('irlandes|irish', {c:/irish/, n:/irish|irland|dubliner|o'?(neill|connor|donnell)/});
+  add('para ver el fútbol', {n:/sports? ?(bar|cafe|tavern|&)|\bfutbol|irish|irland/, c:/irish/, t:t=>/futbol|soccer|football/.test(t.sport||'')});
+  add('champagne', {n:/champagn|champan/, alt:{n:/\bwine|vinotec|enotec/}});
+  add('sake', {n:/\bsake\b/, alt:{c:/japan/}});
+  add('speakeasy', {n:/speakeasy|clandestin/});
+  // ocio (a: true = cualquier tipo de local)
+  const O = (n, t, extra)=>Object.assign({n, t, a:null}, extra||{});
+  add('escape room|escape', O(/escape ?room/, t=>t.leisure==='escape_game'));
+  add('bolera|bolos', O(/\bboler(a|ia)s?\b|bowling/, t=>t.leisure==='bowling_alley'||/10pin|bowling/.test(t.sport||'')));
+  add('billar', O(/billar|billiard/, t=>/billiard|snooker/.test(t.sport||'')));
+  add('dardos', O(/\bdardos|\bdarts/, t=>/darts/.test(t.sport||'')));
+  add('karaoke', O(/karaok/, t=>t.amenity==='karaoke_box'||t.karaoke==='yes'));
+  add('minigolf', O(/mini ?golf/, t=>t.leisure==='miniature_golf'));
+  add('museo|exposicion', O(/^museo|^caixaforum|^matadero/, t=>t.tourism==='museum', {no:/^el museo del (jam|vino)|museo del (jam|vino)/}));
+  add('teatro|musical', O(/^teatro/, t=>t.amenity==='theatre'));
+  add('cine', O(/^cines? /, t=>t.amenity==='cinema'));
+  add('monologo|comedia', O(/comedy|monolog/, null));
+  add('concierto', O(null, t=>t.amenity==='music_venue'));
+  add('spa|sauna|balneario', O(/\bspa\b|balneari|hammam|termas/, t=>t.leisure==='spa', {no:/^sauna/}));
+  add('banos arabes|hammam', O(/hammam|hamman|ba[nñ]os arabes/, null));
+  add('masaje', O(/masaj|massage/, t=>t.shop==='massage', {alt:{a:null, n:/\bspa\b|hammam|balneari/, t:t=>t.leisure==='spa', no:/sauna/}}));
+  add('tapas|tapeo|picoteo|raciones', {c:/tapas/, n:/\btapa|taberna|\btasca|\bmeson/, alt:{a:/^(bar|pub)$/, y:1}});
+  add('montadito', {n:/montadit/, alt:{c:/tapas|sandwich/}});
+  add('huevos rotos|jamon', {n:/huevos rotos|\bjam[oó]n|iberic/, c:/jamon/, alt:{c:/spanish|tapas/}});
+  add('padel', O(/\bp[aá]del/, t=>/padel/.test(t.sport||''), {no:/coffee|cafe|restaur/}));
+  add('escalada|rocodromo', O(/rocodrom|boulder|climb|escalad/, t=>/climbing/.test(t.sport||'')));
+  add('juegos de mesa', O(/juegos de mesa|board ?game|ludic|jugon/, null));
+  add('karting|karts', O(/\bkart/, t=>/karting/.test(t.sport||'')));
+  add('flamenco|tablao', O(/flamenc|tablao|corral de la moreria|cardamomo/, null, {no:/la flamenca/}));
+  add('jazz', O(/\bjazz\b|caf[eé] central|\bclamores/, null, {no:/burger/}));
+  add('realidad virtual', O(/realidad virtual|virtual|\bvr\b/, null));
+  add('videojuegos|arcade', O(/arcade|recreativ|gaming/, t=>t.leisure==='amusement_arcade'));
+  add('parque de atracciones', O(/parque de atracciones|parque warner/, t=>t.tourism==='theme_park'));
+  add('zoo|acuario', O(/^zoo\b|faunia/, t=>/^(zoo|aquarium)$/.test(t.tourism||'')));
+  add('paintball|paint ball|laser tag', O(/paint ?ball|laser/, t=>/paintball|laser_tag/.test(t.sport||''), {no:/cl[ií]nic|depil/}));
+  add('ceramica|taller', O(/cer[aá]mica|alfarer/, null));
+  add('patinar|patinaje|pista de hielo', O(/pista de hielo|ice rink|patinaj/, t=>t.leisure==='ice_rink'));
+  add('camas elasticas', O(/trampol|jump|urban planet/, t=>t.leisure==='trampoline_park'));
+  add('planetario', O(/^planetario/, t=>t.amenity==='planetarium'));
+  add('ping pong', O(/ping ?pong/, t=>/table_tennis/.test(t.sport||'')));
+  add('magia', O(/\bmagia|\bm[aá]gic/, null));
+  Object.values(m).forEach(o=>{ if(o && o.a===undefined) o.a = new RegExp(COM); });
+  return m;
+})();
 function pdDishStem(w){ return PD_DISH_STEM[w] || (w.length>6 ? w.slice(0,w.length-2) : w); }
 // matices dentro de una categoría (se buscan en el tipo/nombre del sitio)
 const PD_SUBS = [
@@ -4578,7 +4739,8 @@ const PD_SUBS = [
   {kw:['sin gluten','celiac'], f:['gluten','celiac'], label:'sin gluten', diet:true},
   {kw:['romantic','con mi pareja','cita','aniversario','intimo'], f:['romant','intim','velas','michelin','gastro','elegan','vistas','rooftop','autor'], label:'romántico', soft:true},
   {kw:['futbol','ver el partido','partido de','champions','sports bar'], f:['futbol','deport','sport','pantalla','partido'], label:'para ver el fútbol', on:'tapas', dish:true},
-  {kw:['comida rapida','fast food'], f:['hamburg','burger','pizza','kebab','bocad','fast','taco','pollo','delivery'], label:'comida rápida', on:'food', dish:true},
+  {kw:['algo sano','saludable','healthy','comida sana','ensalada'], f:['saludab','healthy','ensalad','vegan','poke','bowl','organic','sano'], label:'saludable', on:'mundo', dish:true},
+  {kw:['algo rapido','comer rapido','cenar rapido','comida rapida','fast food'], f:['hamburg','burger','pizza','kebab','bocad','fast','taco','pollo','delivery'], label:'comida rápida', on:'food', dish:true},
   {kw:['personas','en grupo','grupo grande','cumpleanos','cumple ','despedida','cena de empresa','comida de empresa'], f:['grupo','reservado','amplio','evento','celebra','salon','terraza'], label:'para grupo', soft:true},
   {kw:['michelin','alta cocina','estrella'], f:['michelin','alta cocina','estrella'], label:'alta cocina'},
   {kw:['smash'], f:['smash'], label:'smash'},
@@ -4681,6 +4843,18 @@ const PD_PLACES = [
   {n:'Las Tablas',a:['las tablas'],lat:40.5080,lon:-3.6680,r:1.2},
   {n:'Montecarmelo',a:['montecarmelo'],lat:40.5050,lon:-3.6960,r:1},
   {n:'Aravaca',a:['aravaca'],lat:40.4600,lon:-3.7850,r:1.5},
+  {n:'Museo del Prado',a:['museo del prado','prado'],lat:40.4138,lon:-3.6921,r:0.7,p:true},
+  {n:'Movistar Arena',a:['wizink','wizink center','movistar arena','palacio de los deportes'],lat:40.4240,lon:-3.6718,r:0.7},
+  {n:'IFEMA',a:['ifema','feria de madrid','campo de las naciones'],lat:40.4637,lon:-3.6165,r:1.6},
+  {n:'Metropolitano',a:['metropolitano','estadio metropolitano','wanda metropolitano','wanda','estadio del atleti'],lat:40.4362,lon:-3.5995,r:1.3},
+  {n:'El Rastro',a:['rastro','el rastro'],lat:40.4085,lon:-3.7075,r:0.5},
+  {n:'Casa de Campo',a:['casa de campo'],lat:40.4190,lon:-3.7480,r:2},
+  {n:'Templo de Debod',a:['templo de debod','debod'],lat:40.4240,lon:-3.7178,r:0.8},
+  {n:'Reina Sofía',a:['reina sofia'],lat:40.4080,lon:-3.6945,r:0.6},
+  {n:'Cibeles',a:['cibeles','banco de espana','puerta de alcala'],lat:40.4193,lon:-3.6920,r:0.7},
+  {n:'Méndez Álvaro',a:['mendez alvaro'],lat:40.3955,lon:-3.6780,r:0.9},
+  {n:'Quevedo',a:['quevedo','san bernardo'],lat:40.4320,lon:-3.7050,r:0.6},
+  {n:'Antón Martín',a:['anton martin'],lat:40.4115,lon:-3.6992,r:0.4},
   // Municipios de la Comunidad
   {n:'Alcobendas',a:['alcobendas','la moraleja','moraleja'],lat:40.5373,lon:-3.6372,r:2.5},
   {n:'San Sebastián de los Reyes',a:['san sebastian de los reyes','sanse'],lat:40.5473,lon:-3.6260,r:2.5},
@@ -4720,7 +4894,7 @@ const PD_PLACES = [
   {n:'Villanueva de la Cañada',a:['villanueva de la canada'],lat:40.4460,lon:-4.0040,r:2},
   {n:'Cercedilla',a:['cercedilla'],lat:40.7400,lon:-4.0570,r:2},
 ];
-const PD_PREP = '(?:en|por|cerca de|cerca del|zona de|zona|junto a|al lado de|barrio de|barrio|alrededor de|de|hasta|hacia)\\s+(?:la |el |los |las )?';
+const PD_PREP = '(?:en|por|cerca de|cerca del|zona de|zona|junto a|junto al|al lado de|al lado del|del|al|barrio de|barrio|alrededor de|de|hasta|hacia)\\s+(?:la |el |los |las )?';
 // Devuelve el lugar mencionado en el texto (ya normalizado con pdNorm), el más largo primero
 // Todos los municipios de la Comunidad de Madrid (municipios.json, generado desde OpenStreetMap)
 const PD_COMMON_WORDS = new Set(['pinto','corpa','batres','lozoya','robregordo','madarcos','horcajo','montejo','braojos','serna','gascones','berzosa','alameda','redueña','cabanillas','paredes','valdemaqueda','zarzalejo','patones','canencia','brea','estremera','anchuelo','fuentidueña','ambite','pezuela','santorcaz','carabaña','chapineria','cadalso','rozas','colmenar','villa','fresno','olmeda']);
@@ -4842,7 +5016,7 @@ function planWalkRoute(from, to, pool, maxWalk){
   return {pts, end, start, km:dist*1.2, url, transit, transitUrl};
 }
 // Si no lo conocemos: lo que va tras "en/por/cerca de…", para buscarlo en el mapa
-const PD_NOT_PLACE = /^(pareja|grupo|familia|terraza|casa|coche|metro|bici|plan|serio|general|madrid|un |una |algun|cualquier|el centro comercial)/;
+const PD_NOT_PLACE = /^(aqui|aca|ahi|alli|tarde|noche|manana|mediodia|finde|navidad|vacaciones|vistas|hielo|directo|pareja|grupo|familia|terraza|casa|coche|metro|bici|plan|serio|general|madrid|un |una |algun|cualquier|el centro comercial)/;
 function pdGuessPlace(text){
   const m=text.match(/\b(?:en|por|cerca de|zona de|barrio de|junto a)\s+(?:la |el |los |las )?([a-zñ][a-zñ' -]{2,28}?)(?=\s+(?:para|a las|con|y|que|hoy|manana|esta|este|el sabado|el viernes|el domingo|sobre|barato|caro|de noche)\b|[,.!?]|$)/);
   if(!m) return null;
@@ -4851,19 +5025,31 @@ function pdGuessPlace(text){
   return g;
 }
 
+// Erratas y formas habituales de escribirlo mal (o en jerga)
+const PD_ERRATAS = [[/\bh?amb[uo]r?g[ue]*[sz]a(s?)(?![a-záéíóúüñ])/gi,'hamburguesa$1'],[/\bhamburges(a|as|eria|erias|ería|erías)(?![a-záéíóúüñ])/gi,'hamburgues$1'],[/\bburguer(s?)(?![a-záéíóúüñ])/gi,'burger$1'],[/\bpiz+er[ií]a(s?)(?![a-záéíóúüñ])/gi,'pizzeria$1'],[/\bpiza(s?)(?![a-záéíóúüñ])/gi,'pizza$1'],
+  [/\bme[jg]ican([oa]s?)(?![a-záéíóúüñ])/gi,'mexican$1'],[/\bsus(?:h)?i(?![a-záéíóúüñ])/gi,'sushi'],[/\bjapo(?![a-záéíóúüñ])/gi,'japonés'],[/\bcerbeza(s?)(?![a-záéíóúüñ])/gi,'cerveza$1'],[/\bcoktel/gi,'coctel'],[/\bcokteler/gi,'cocteler'],[/\bdiscotk(?![a-záéíóúüñ])/gi,'discoteca'],[/\bbocata(?![a-záéíóúüñ])/gi,'bocadillo'],[/\brestaurant(?![a-záéíóúüñ])/gi,'restaurante'],[/\brestorante/gi,'restaurante'],[/\bmalasa[nñ]ia(?![a-záéíóúüñ])/gi,'malasaña'],[/\blavapi[eé](?![a-záéíóúüñ])/gi,'lavapiés'],[/\bchamber[ií]n?(?![a-záéíóúüñ])/gi,'chamberí'],[/\bcach?imba/gi,'cachimba'],[/\bchicha(?![a-záéíóúüñ])/gi,'shisha'],[/\bxurr/gi,'churr'],[/\bbranch(?![a-záéíóúüñ])/gi,'brunch'],[/\bruftop(?![a-z])|\broof top(?![a-záéíóúüñ])/gi,'rooftop'],[/\bbra[sz]ile/gi,'brasile'],[/\blivan[eé]s/gi,'libanes'],[/\bbeg[ae]no/gi,'vegano']];
+function pdCorrige(s){ return PD_ERRATAS.reduce((t,[a,b])=>t.replace(a,b), String(s||'')); }
+const pdTieneCat = (t, menos)=>PD_CATS.some(c=>!(menos||[]).includes(c.id) && c.kw.some(k=>new RegExp('\\b'+k.trim().replace(/[-]/g,'\\-')).test(t)));
 function pdParse(raw){
+  raw = pdCorrige(raw);
   // "no sé qué hacer" no es pedir ocio ni eventos (se borra conservando posiciones)
   let text = pdNorm(raw).replace(/\bno (se|tengo claro|tengo ni idea de?) (que|lo que) (hacer|haremos|hago|hacemos)\b/g, m=>' '.repeat(m.length));
+  text = text.replace(/\bsin (carne|pescado ni carne|carne ni pescado)\b/g, 'vegetariano ');
+  text = text.replace(/\bbanos arabes\b/g, 'hammam      ');   // no es comida árabe
+  // «que no sea muy caro» es un tope de precio medio, no algo que excluir
+  let noCaro = false;
+  text = text.replace(/\b(?:que )?(?:no|ni) (?:sea |este |es |resulte )?(?:muy |demasiado |excesivamente |tan )?car[oa]s?\b|\bsin (?:pasarse|que se dispare)\b/g, m=>{ noCaro = true; return ' '.repeat(m.length); });
   // Lo que NO quiere: «nada de sushi», «que no sea italiano», «sin copas», «no me apetece pizza ni hamburguesa»
   const excl = [];
-  text = text.replace(/\b(nada de|que no sea[n]?|no quiero|no me apetecen?|no nos apetece|excepto|salvo|evitando|sin)\s+((?:(?:el|la|los|las|un|una)\s+)?[a-z0-9]+(?:\s+(?:ni|o)\s+(?:(?:el|la|los|las)\s+)?[a-z0-9]+)*)/g, (m, verbo, objeto)=>{
+  text = text.replace(/\b(nada de|que no sea[n]?|pero no|no quiero|no me apetecen?|no nos apetece|excepto|salvo|evitando|sin)\s+((?:(?:el|la|los|las|un|una)\s+)?[a-z0-9]+(?:\s+(?:ni|o)\s+(?:(?:el|la|los|las)\s+)?[a-z0-9]+)*)/g, (m, verbo, objeto)=>{
     const w = objeto.split(/\s+(?:ni|o)\s+/).map(x=>x.replace(/^(el|la|los|las|un|una)\s+/,'').trim()).filter(x=>x.length>=3);
     if(verbo==='sin' && w.every(x=>/^(gluten|lactosa|tacc|alcohol|reserva|prisa|prisas|gastar|mucho|coche|ruido|agobios|colas|esperar|niños|ninos|perro)$/.test(x))) return m;
     excl.push(...w); return ' '.repeat(m.length);
   });
   // «primera cita», «cita romántica», «plan romántico» → cena tranquila y copas (si no pide otra cosa concreta)
   text = text.replace(/\b(?:una |mi |la |primera |1a )*(?:cita|plan romantico|algo romantico)(?: romantica| con mi (?:pareja|novi[oa]|chic[oa]))?\b/g, m=>' '.repeat(m.length));
-  if(/\b(?:cita|romantic[oa])\b/.test(pdNorm(raw)) && !/\b(cena|cenar|comer|comida|copas?|coctel|cocktail|bar|tapas|cafe|brunch|museo|paseo|pasear)\b/.test(text)) text += ' cena y copas';
+  if(/\b(?:cita|romantic[oa])\b/.test(pdNorm(raw)) && !/\b(cena|cenar|comer|comida|copas?|coctel|cocktail|bar|tapas|cafe|brunch|museo|paseo|pasear)\b/.test(text) && !pdTieneCat(text)) text += ' cena y copas';
+  if(/\b(aniversario|san valentin)\b/.test(text) && !pdTieneCat(text)) text += ' cena y copas';
   const p = {raw, text, wants:[], qty:null, time:null, zones:[], zoneLabels:[], city:null, price:null, near:false, newOnes:false, meal:null, dayLabel:'', modeHint:null, subs:[], notes:[], excl};
 
   // cantidad
@@ -4879,13 +5065,16 @@ function pdParse(raw){
   m = text.match(/\b(\d{1,2})[:.h](\d{2})\b/);
   let h=null, mi=0;
   if(m){ h=parseInt(m[1]); mi=parseInt(m[2]); }
-  else if((m = text.match(/\b(?:a las|sobre las|hacia las|desde las|a eso de las)\s*(\d{1,2})\b/))){ h=parseInt(m[1]); }
+  else if((m = text.match(/\b(?:a las?|sobre las?|hacia las?|desde las?|a eso de las?|a partir de las?)\s*(\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b(?!\s*(?:min|m\b|metros|km|euros|€|personas|calles|paradas))(\s*(?:y media|y cuarto|menos cuarto|y pico))?/))){ h = PD_NUMS[m[1]] || parseInt(m[1]); if(/media/.test(m[2]||'')) mi=30; else if(/y cuarto/.test(m[2]||'')) mi=15; else if(/menos/.test(m[2]||'')){ h-=1; mi=45; } }
   else if((m = text.match(/\b(\d{1,2})\s*h\b/))){ h=parseInt(m[1]); }
   else if((m = text.match(/\b(\d{1,2})\s*(?:de la|por la)\s*(noche|tarde|manana|mañana)/))){ h=parseInt(m[1]); }
   if(h!=null && h<=24){
-    if(/de la noche|por la noche/.test(text) && h<=11 && h>=6) h+=12;
+    if(h===12 && (/de la noche|por la noche/.test(text) || (/\b(copas?|discoteca|fiesta|coctel\w*|shisha|cubatas?)\b/.test(text) && !/mediodia/.test(text)))) h = 24;
+    else if(/de la noche|por la noche/.test(text) && h<=11 && h>=6) h+=12;
     else if(/de la tarde|por la tarde/.test(text) && h<12) h+=12;
-    else if(h<=8 && !/de la manana|por la manana/.test(text)) h+=12; // "a las 9" casi seguro es de la noche
+    else if(h<=7 && !/de la manana|por la manana/.test(text)) h+=12;
+    else if(h>=8 && h<=11 && !/\bmanana\b|desayun|brunch/.test(text.replace(/^\s*manana\b/,'')) && /\b(cen[ao]|cenar|cenamos|copas?|noche|coctel\w*|cubatas?|fiesta|discoteca|rooftop|canas)\b/.test(text)) h+=12;
+    else if(h===8 && !/\bmanana\b|desayun|brunch/.test(text)) h+=12; // "a las 9" casi seguro es de la noche
     p.time = (h%24)*60+mi;
     if(h===24) p.time = 24*60;
   }
@@ -4900,8 +5089,8 @@ function pdParse(raw){
   const PD_COMIDA_COCINA = /\bcomida\s+(?:de\s+)?(mediterrane\w*|espanol\w*|casera|italian\w*|japones\w*|chin\w*|indi\w*|mexican\w*|asiatic\w*|tailandes\w*|peruan\w*|vegan\w*|vegetarian\w*|grieg\w*|liban\w*|arabe|turc\w*|corean\w*|frances\w*|rapida|basura|tradicional|argentin\w*|venezolan\w*|colombian\w*|portugues\w*|gallega|asturiana|vasca|andaluz\w*|fusion|sana|healthy|internacional|marroqui|etiope|vietnamita|thai|mercado|mar|calidad)\b/g;
   const textMeal = text.replace(PD_COMIDA_COCINA, ' ');
   p.textMeal = textMeal;
-  if(/\b(comida|comer|almuerzo|almorzar|mediodia)\b/.test(textMeal)) p.meal='comida';
-  if(/\b(cena|cenar|noche)\b/.test(textMeal)) p.meal = p.meal==='comida' ? 'comida' : 'cena';
+  if(/\b(comida|comer|comemos|almuerzo|almorzar|mediodia)\b/.test(textMeal)) p.meal='comida';
+  if(/\b(cena|cenar|ceno|cenamos|cenita|noche)\b/.test(textMeal)) p.meal = p.meal==='comida' ? 'comida' : 'cena';
 
   // precio
   if(/\b(barato|barata|baratos|economic|low cost|asequible|buen precio|calidad.precio|sin gastar)/.test(text)) p.price='low';
@@ -4913,7 +5102,9 @@ function pdParse(raw){
     const rg = text.match(/\b(\d{1,3})\s*(?:-|a|y|o)\s*(\d{1,3})\s*(?:euros?|eur|€|pavos)\b/);
     if(rg && +rg[2]>+rg[1]){ p.minEuro = +rg[1]; p.maxEuro = +rg[2]; if(p.maxEuro<=20) p.price = p.price || 'low'; }
     else if(m2 && n(m2[1])>0){ p.maxEuro = n(m2[1]); if(p.maxEuro<=25) p.price = p.price || 'low'; }
-    m2 = text.match(/\bsomos\s+(\d{1,2}|[a-z]+)\b/) || text.match(/\b(\d{1,2}|[a-z]+)\s+personas\b/) || text.match(/\bpara\s+(\d{1,2})\b(?!\s*(?:h|horas|min|euros|€))/) || text.match(/\bun grupo de\s+(\d{1,2}|[a-z]+)/);
+    if(!p.maxEuro){ const suelto = text.match(/(?:^|[^\d])(\d{1,3})\s*(?:€|euros?\b|eur\b|pavos\b)/); if(suelto && +suelto[1]>=5){ p.maxEuro = +suelto[1]; if(p.maxEuro<=25) p.price = p.price || 'low'; } }
+    if(noCaro){ if(p.price==='high') p.price = null; if(!p.maxEuro) p.maxEuro = 30; }
+    m2 = text.match(/\bsomos\s+(\d{1,2}|[a-z]+)\b/) || text.match(/\b(\d{1,2}|[a-z]+)\s+personas\b/) || text.match(/\bpara\s+(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce)\b(?!\s*(?:h|horas?|min|minutos|euros|€|dias|noches|sitios|planes))/) || text.match(/\bun grupo de\s+(\d{1,2}|[a-z]+)/);
     if(m2 && n(m2[1])>=2 && n(m2[1])<=60) p.group = n(m2[1]);
     else if(/\b(grupo grande|un grupo|mucha gente|cumpleanos|cumple|despedida|cena de empresa|comida de empresa|companeros|companeras|equipo de trabajo|afterwork|after work)\b/.test(text)) p.group = p.group || 8;
     m2 = text.match(/\b(?:tengo|tenemos|solo|durante|en|un rato de|libres?)\s+(?:unas? |un par de )?(\d|una|dos|tres|cuatro|media)\s*(horas?|h)\b/) || text.match(/\b(una hora|media hora|un par de horas|un rato)\b/);
@@ -4932,7 +5123,10 @@ function pdParse(raw){
       let kmv = /^k/.test(u) ? v : /^min/.test(u) ? v*0.08 : v/1000;
       if(kmv>0 && kmv<=6){ p.maxWalk = kmv; p.maxWalkLabel = kmv<1 ? Math.round(kmv*1000)+' m' : String(kmv).replace('.',',')+' km'; if(/^min/.test(u)) p.maxWalkLabel = v+' min andando (≈'+Math.round(kmv*1000)+' m)'; }
     } }
-  p.newOnes = /\b(nuevo|nuevos|nueva|nuevas|novedad|novedades|descubrir|sugerencia|sugerencias|no conozca|que no conozco|abiertos? recientemente)/.test(text);
+  { const t0 = pdNorm(raw);
+    if(/\b(romantic\w*|cita|aniversario|san valentin|intim[oa]s?|velas|mi (novi[oa]|pareja|mujer|marido|espos[oa])|pedida|suegr\w+|mis padres|mis abuelos|elegante|lujo\w*|sofisticad\w*|especial)\b/.test(t0) && !/\bpedir cita\b/.test(t0)) p.formal = true; }
+  p.newOnes = /\b(nuevo|nuevos|nueva|nuevas|novedad|novedades|descubrir|sugerencia|sugerencias|no conozca|que no conozco|abiertos? recientemente|abiertos? hace poco|recien abiert[oa]s?)/.test(text);
+  if(/\b(abiertos? recientemente|hace poco|recien abiert[oa]s?|nuevos)\b/.test(text) && !DATA.some(d=>d.nuevo)) p.notes.push('No tengo la fecha de apertura de los sitios, así que no puedo ordenar por los más nuevos.');
 
   // categorías (en orden de aparición, sin duplicados; "food" solo si no hay cat de comida concreta)
   const found = [];
@@ -4943,7 +5137,8 @@ function pdParse(raw){
       const i = text.indexOf(kk);
       if(i>=0 && (idx<0 || i<idx)){
         // evitar falsos positivos cortos al azar
-        if(kk.length<=4){ if(!new RegExp('\\b'+kk.replace(/[-]/g,'\\-')+'\\b').test(text)) return; }
+        if(kk.length<=4){ const mk = new RegExp('\\b'+kk.replace(/[-]/g,'\\-')+'(?:s|es)?\\b').exec(text); if(!mk) return; if(idx<0 || mk.index<idx) idx = mk.index; return; }
+        if(kk==='after' && /\bafter ?work/.test(text)) return;
         idx=i;
       }
     });
@@ -4952,6 +5147,23 @@ function pdParse(raw){
   // "cena/comer" genérico no debe añadir FOOD si ya hay una cat de comida concreta
   const hasSpecificFood = found.some(f=>f.c.meal && f.c.id!=='food');
   let wants = found.filter(f=> !(f.c.id==='food' && hasSpecificFood)).map(f=>f.c);
+  { const f = id => found.find(x=>x.c.id===id), quita = id => { wants = wants.filter(c=>c.id!==id); };
+    const DIETA = /\b(vegan\w*|vegetarian\w*|sin gluten|celiac\w*|healthy|sano|sana|saludable)\b/g;
+    // «brunch sin gluten», «hamburguesa vegana»: la dieta es un requisito, no otra parada
+    if(f('mundo') && wants.some(c=>(c.meal && c.id!=='mundo' && c.id!=='food') || c.id==='cafe') && !PD_CATS.find(c=>c.id==='mundo').kw.some(k=>text.replace(DIETA,' ').includes(k.trim()))) quita('mundo');
+    // «poke», «filipino», «nepalí», «libanés»: la misma palabra no son dos paradas
+    if(f('mundo')) ['asia','esp','carne','cafe'].forEach(id=>{ if(f(id) && f(id).idx===f('mundo').idx) quita(id); });
+    if(/\brodizio\b/.test(text) && f('mundo')) quita('carne');
+    // «empanadas argentinas», «pollo peruano»: plato + origen, una sola parada
+    { const ms = wants.filter(c=>c.meal && c.id!=='food').map(c=>f(c.id)).sort((a,b)=>a.idx-b.idx);
+      if(ms.length===2 && ms[1].idx-ms[0].idx<26 && ms[1].idx>ms[0].idx && !/[,;]|\b(y|e|o|u|luego|despues|antes|mas|con)\b/.test(text.slice(ms[0].idx, ms[1].idx))) quita(ms[1].c.id); }
+    // «pastelería francesa»: es una pastelería
+    if(f('mundo') && f('cafe') && /\b(pasteleria|reposteria|panaderia|creperia|cafeteria|desayuno|brunch|crepes?)s? (frances|aleman|portugues|americ|turc|arab|venezol|colombian)/.test(text)) quita('mundo');
+    // «un bar»: si no dice de qué, un bar
+    if(!wants.length && /\b(bar|bares|pub|pubs)\b/.test(text)) wants.push(PD_CATS.find(c=>c.id==='tapas'));
+    // «bar con billar», «bar de jazz», «local de karaoke»: manda la actividad
+    if(f('ocio') && f('tapas') && /\bbar(es)? (de|con) /.test(text) && f('tapas').idx===f('ocio').idx) quita('tapas');
+  }
   // "tomar algo" + cena, etc. ya cubierto; "copas" con "cena" => ambas
   // si "cafe" aparece solo por "cafeteria" dentro de otra frase da igual
   wants.sort((a,b)=>a.role-b.role);
@@ -4962,6 +5174,10 @@ function pdParse(raw){
   if(p.wants.some(w=>w.id==='roof') && p.wants.some(w=>w.id==='cock' || w.id==='tapas')){
     const sep = /\b(y (luego|despues)|despues|luego|mas tarde|y (unas |unos )?(copas|canas|cocteles)|para acabar)\b/.test(text);
     if(!sep){ p.wants = p.wants.filter(w=>w.id!=='cock' && w.id!=='tapas'); p.notes.push('Busco sitios con terraza o vistas para tomar algo.'); }
+  }
+  // «restaurante con terraza», «cenar con vistas»: es UN restaurante con terraza, no cena y luego rooftop
+  if(p.wants.some(w=>w.id==='roof') && p.wants.some(w=>w.id==='food') && p.wants.length===2 && /\b(con|en una?|al) (la |las |buenas |unas |una )?(terraza|terracita|vistas|azotea|aire libre)\b/.test(text) && !/\b(luego|despues|mas tarde|para acabar)\b/.test(text)){
+    p.wants = p.wants.filter(w=>w.id==='roof'); p.conMesa = true; p.notes.push('Busco un solo sitio con terraza o vistas donde se pueda comer.');
   }
   // "abierto ahora"
   if(/\b(abiert[oa]s? (ahora|ya|ahora mismo|en este momento)|ahora mismo)\b/.test(text)){ p.openNow = true; }
@@ -4974,7 +5190,7 @@ function pdParse(raw){
   p.wants.forEach(w=>{
     const list = PD_DISH[w.id]||[];
     const hit = list.filter(k=>new RegExp('(^|[^a-z])'+k+'(s|es)?([^a-z]|$)').test(text)).sort((a,b)=>b.length-a.length)[0];
-    if(hit && !p.subs.some(x=>x.on===w.id)){ p.subs.push({kw:[hit], f:[pdDishStem(hit)], label:hit, on:w.id, dish:true}); p.dish = p.dish||hit; }
+    if(hit && !p.subs.some(x=>x.on===w.id)){ const lb = hit.replace('[a-z]*','a'); p.subs.push({kw:[lb], f:/artesan/.test(lb) ? ['artesan','craft','brew'] : [pdDishStem(lb)], label:lb, on:w.id, dish:true}); p.dish = p.dish||lb; }
   });
   { const m = text.match(/\b(argentin|uruguay|peruan|venezol|colombian|liban|arabe|turc|grieg|marroqu|etiop|cuban|brasil|african|persa|israeli|georgian|ucranian|ruso|portugues|frances|aleman|nepal|pakistan|filipin|hawaian|poke|vegano|vegetarian)[a-z]*/);
     if(m){ p.cuisineWord = m[0]; if(!p.subs.some(x=>x.label===m[0])) p.subs.push({kw:[m[1]], f:[m[1].slice(0,6)], label:m[0]}); } }
@@ -5088,7 +5304,7 @@ function pdParse(raw){
         if(near && Math.abs(near._idx-c.i)<40){ near._fixed = d; p.fixedNames=(p.fixedNames||[]).concat(d.n); }
       });
       // nombres que NO están en la lista: se buscarán en el mapa (OpenStreetMap) al montar el plan
-      const STOP=/^(un|una|unos|unas|algun|alguna|algo|mi|su|tu|casa$|casa (de )?(mi|mis|tu|tus|su|sus|un|una|algun|alguien)\b|la zona|el centro|el barrio|la calle|el mismo|otro|otra|un sitio|sitio|cualquier|plan|terraza|centro|zona|barrio|metro|coche|taxi)\b/;
+      const STOP=/^(norte|sur|este|oeste|un|una|unos|unas|algun|alguna|algo|mi|su|tu|casa$|casa (de )?(mi|mis|tu|tus|su|sus|un|una|algun|alguien)\b|la zona|el centro|el barrio|la calle|el mismo|otro|otra|un sitio|sitio|cualquier|plan|terraza|centro|zona|barrio|metro|coche|taxi)\b/;
       const GEN=/^(restaurante|restaurantes|bar|bares|sitio|local|italiano|japones|mexicano|chino|asiatico|indio|peruano|argentino|griego|turco|libanes|marroqui|tailandes|coreano|vietnamita|americano|espanol|gallego|asturiano|vasco|burger|hamburgueseria|pizzeria|cocteleria|discoteca|shisha|rooftop|azotea|cerveceria|taberna|asador|marisqueria|vermuteria|cafeteria|heladeria)$/;
       const re=/\b(?:cenar|comer|almorzar|desayunar|merendar|tomar algo|tomar una copa|tomarnos algo|una copa|unas copas|copas|canas|unas canas|vermut|brunch|quedar|ir a cenar|ir a comer)\s+(?:en|al)\s+(el |la |los |las )?([a-z0-9ñ'&][a-z0-9ñ'& .-]{1,40}?)(?=\s+(?:de (?!la zona|ahi)|y |que |con |para |a las|sobre|hacia|por |luego|despues|antes|cerca|esta |este |el sabado|el viernes|el domingo|hoy|manana)|[,.;!?]|$)/g;
       let mm; while((mm=re.exec(text))){
@@ -5147,6 +5363,9 @@ function pdParse(raw){
       if(distinct.length>=2){ p.zoneLabels = distinct; p.multiPlace = true; }
     }
     p.textOrder = !!(p.walk || p.twoMeals || p.multiPlace || p.twoDrinks || p.fixedNames || p.namedQueries.length) || /\b(antes de|primero|para empezar|y luego|luego|y despues|despues|mas tarde|para acabar|para terminar)\b/.test(text);
+    // «shisha después de cenar»: primero la cena, aunque la nombre después
+    { const dd = /\bdespues de (?:la |el |un |una )?(?:cen|com|almorz|almuerz|tea|cine|concier|muse|paseo|pasear)/.exec(text);
+      if(dd && p.wants.some(w=>w._idx<dd.index) && p.wants.some(w=>w._idx>dd.index)) p.wants.forEach(w=>{ if(w._idx>dd.index) w._idx -= 10000; }); }
     if(p.textOrder) p.wants.sort((a,b)=>a._idx-b._idx);
     if(p.walk && !p.wants.some(w=>w.id!=='paseo')) p.wants.unshift(Object.assign({}, PD_CATS.find(c=>c.id==='cafe'), {_idx:-1}));
   }
@@ -5170,7 +5389,8 @@ function pdParse(raw){
     if(p.dog) p.notes.push('🐶 No tengo comprobado qué sitios admiten perros dentro; las terrazas suelen admitirlos, pero confírmalo antes.');
     if(p.timeBudget && !p.wants.length && !p.qty){
       const tb = p.timeBudget;
-      plantilla(tb<=75 ? ['cafe'] : tb<=150 ? ['paseo','tapas'] : ['paseo','tapas','food'], p.time==null ? ahora : null, `Tienes ${tb>=60 ? (tb/60).toString().replace('.',',')+' h' : tb+' min'}: te propongo algo que quepa en ese rato.`);
+      const hIni = p.time ?? ahora, tarde = hIni>=19*60+30 || hIni<6*60;
+      plantilla(tb<=75 ? [tarde ? 'tapas' : 'cafe'] : tb<=150 ? ['paseo','tapas'] : ['paseo','tapas','food'], p.time==null ? ahora : null, `Tienes ${tb>=60 ? (tb/60).toString().replace('.',',')+' h' : tb+' min'}: te propongo algo que quepa en ese rato.`);
       p.wants.filter(w=>w.id==='paseo').forEach(w=>w.dur = Math.max(30, Math.min(90, Math.round(tb*0.45/15)*15)));
       p.wants.filter(w=>w.id==='tapas'||w.id==='cafe').forEach(w=>w.dur = Math.max(45, Math.min(75, Math.round(tb*0.4/15)*15)));
       p.timeBudgetEnd = true;
@@ -5180,15 +5400,20 @@ function pdParse(raw){
     if(p.excl.length) p.notes.push(`🚫 Sin: ${p.excl.join(', ')}.`);
   }
 
+  // «Ruta de tapas por La Latina»: tres paradas cortas, no una
+  if(/\b(ruta de (tapas|bares|canas|vinos|pinchos|pintxos|vermuts?)|ir de (bares|tapas|pinchos)|pub crawl)\b/.test(text) && !p.qty && p.wants.length===1 && p.wants[0].id==='tapas'){
+    const w0 = p.wants[0]; p.wants = [0,1,2].map(k=>Object.assign({}, w0, {dur:45, _idx:k, label:'🍺 Parada '+(k+1)})); p.textOrder = true; p.dayPlan = true; p.modeHint = 'plan';
+  }
   // «Pasar el día / la tarde / la noche por X»: sin tipo de sitio concreto → plan completo para ese rato
   if(!p.wants.length && !p.qty){
     const W=id=>id==='paseo' ? {id:'paseo', label:'🚶 Paseo', role:5, cm:'Paseo', dur:90} : Object.assign({}, PD_CATS.find(c=>c.id===id));
-    const tramo = /\b(pasar el dia|pasar un dia|todo el dia|el dia entero|dia completo|un dia (por|en)|el dia (por|en)|dia de turismo|hacer turismo|turistear|conocer madrid|ver madrid|ensenar madrid|lo tipico de madrid)\b/.test(text) ? ['cafe','paseo','food','ocio','tapas','food']
+    const tramo = /\b(pasar el dia|pasar un dia|todo el dia|el dia entero|dia completo|un dia (por|en)|el dia (por|en)|dia de turismo|hacer turismo|turismo|ruta turistica|plan turistico|turistear|conocer madrid|ver madrid|ensenar madrid|lo tipico de madrid|(sabado|domingo|viernes|dia|finde) (completo|entero))\b/.test(text) ? ['cafe','paseo','food','ocio','tapas','food']
+      : /\bplan (de|para el|del|para este) domingo\b/.test(text) && !/tarde|noche/.test(text) ? ['cafe','paseo','food']
       : /\b(pasar la manana|toda la manana|la manana (por|en))\b/.test(text) ? ['cafe','paseo','food']
       : /\b(pasar la tarde|toda la tarde|la tarde (por|en)|tarde de)\b/.test(text) ? ['cafe','paseo','tapas','food']
       : /\b(pasar la noche|toda la noche|noche completa|noche de)\b/.test(text) ? ['food','cock','disco'] : null;
     if(tramo){
-      const inicio = tramo.includes('disco') ? 20*60+30 : ({food:13*60+45, cafe:(/manana/.test(text)||tramo.length===6)?10*60:17*60}[tramo[0]] ?? 21*60);
+      const inicio = tramo.includes('disco') ? 20*60+30 : ({food:13*60+45, cafe:(/manana/.test(text)||tramo.length===6)?10*60:(tramo.length===3&&/domingo/.test(text))?11*60:17*60}[tramo[0]] ?? 21*60);
       const comidas = tramo.length===6 ? ['comida','cena'] : tramo[0]==='cafe' && tramo.length===3 ? ['comida'] : ['cena'];
       let k2 = 0;
       p.wants = tramo.map((id,k)=>Object.assign(W(id), {_idx:k}, id==='food' ? {_meal: comidas[k2++] || 'cena'} : {}));
@@ -5199,6 +5424,8 @@ function pdParse(raw){
     }
   }
 
+  // En plan turista o con niños, el rato de ocio es un museo, no un bar con juegos
+  if((p.tourist || p.kids || p.dayPlan) && p.wants.some(w=>w.id==='ocio') && !p.subs.some(x=>x.on==='ocio') && !/noche/.test(text)) p.subs.push({kw:[], f:['museo'], label:'museo', on:'ocio', dish:true, implicito:true});
   // modo
   const planWords = /\b(plan|planazo|itinerario|ruta|agenda|programa|organiza|organizame|monta|montame|prepara|preparame|tarde|noche completa|luego|despues|y luego|y despues|para acabar|despues de|empezar|terminar)\b/.test(text);
   const listWords = /\b(opcion|opciones|alternativa|alternativas|lista|listado|ideas|sugerencia|sugerencias|recomienda|recomiendame|recomendaciones|recomendacion|dame|top|dime|un sitio|algun sitio|sitios|lugares|un restaurante|restaurantes|donde)\b/.test(text);
@@ -5266,11 +5493,15 @@ function pdPriceOk(d,p){ // tope suave de precio: nunca se cuela un sitio claram
   if(!p.price) return true;
   return p.price==='low' ? pr<=25 : pr>=25;
 }
+function pdDice(hay, f){ hay = hay.replace(/\bavenida de (brasil|portugal|america)\b/g,' '); return f.length>5 ? hay.includes(f) : new RegExp('(^|[^a-z])'+f.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(/^(spa|zoo|bao|pho|wok|jazz)$/.test(f)?'(s|es)?($|[^a-z])':'')).test(hay); }
+// Sitios informales que no pegan con una cita, una cena de lujo o ir con los suegros
+const PD_INFORMAL = /hamburg|burger|smash|foodtruck|food truck|kebab|noodles|buffet|mercado|food hall|street|pollo|sandwich|sanguch|bocad|cadena|fast|takeaway|para llevar|parrillada libre|taco bar/;
 function pdDishOk(d,p,want){ // si pediste un plato o actividad concreta (churros, karaoke, sushi…), el sitio tiene que tenerlo
+  if(d._exacto) return true;
   const ds=(p.subs||[]).filter(x=>x.dish && x.on===want.id); if(!ds.length) return true;
   const hay=pdNorm([d.n,d.cd,d.cm,d.info,d.osmCuisine,d.no,(d.types||[]).join(' '),d._places?JSON.stringify(d._places).slice(0,3000):''].join(' '));
   const SIN={helad:['ice_cream','gelat','helad'],'dim sum':['dim_sum','dimsum','dumpl'],dumpl:['dumpl','dim_sum','gyoz'],escape:['escape'],karaoke:['karaoke'],churros:['churr'],tapa:['tapa','taberna'],sushi:['sushi'],ramen:['ramen'],vermu:['vermu','vermouth']};
-  return ds.some(x=>x.f.some(f=>(SIN[f]||[f]).some(g=>hay.includes(g))));
+  return ds.some(x=>x.f.some(f=>(SIN[f]||[f]).some(g=>pdDice(hay,g))));
 }
 function pdPrice(d){ const m=String(d.p||'').match(/\d+/g); if(!m) return null; const a=parseInt(m[0]), b=m[1]?parseInt(m[1]):a; return Math.round((a+b)/2); } // precio medio por persona
 function pdCoord(d){
@@ -5313,7 +5544,7 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
     const hay = pdNorm((d.cd||'')+' '+d.n+' '+(d.info||'')+' '+(d.osmCuisine||'')+' '+(d.no||'')+' '+(d.cm||''));
     // Si pidió un plato concreto (sushi, ramen, tapas…), manda el plato antes que la cocina genérica
     const dishSubs = mySubs.filter(x=>x.dish), use = dishSubs.length ? dishSubs : mySubs;
-    return use.some(x=>x.f.some(f=>hay.includes(f)));
+    return use.some(x=>x.f.some(f=>pdDice(hay,f)));
   };
   const inRadius = (d, k) => {
     if(d.locationVerified && Number.isFinite(d.lat)) return haversine(p.place.lat,p.place.lon,d.lat,d.lon) <= p.place.r*k;
@@ -5347,6 +5578,18 @@ function pdFilter(want, p, used, minNeeded, includeSugg){
     usedStep=i;
     if(items.length>=minNeeded) break;
   }
+  if(p.conMesa && want.id==='roof') items.forEach(d=>{ if(!/restaurant|mediterr|italian|espanol|asiat|japon|internac|fusion|brunch|gastro|cocina/.test(pdNorm((d.cd||'')+' '+d.n))) d._tier += 0.3; });
+  // Lo que encaja del todo, delante: su categoría principal, con precio conocido si pediste precio, y con el ambiente que toca
+  if(p.formal || (p.price==='high' && !p.maxEuro)){
+    const lujo = d => { const pr=pdPrice(d); return (pr!=null && pr>=(p.price==='high'?35:25)) || /michelin|alta cocina|de autor|gastronom|kaisek|omakase|elegan/.test(pdNorm((d.cd||'')+' '+(d.info||''))); };
+    const soso = d => PD_INFORMAL.test(pdNorm([d.n,d.cd,d.cm].join(' '))) || /^Hamburguesas/.test(d.cm||'') || (pdPrice(d)!=null && pdPrice(d)<18);
+    if(want.meal && !p.subs.some(x=>x.dish && x.on===want.id) && !['burger'].includes(want.id)){
+      const quedan = items.filter(d=>!soso(d) && (p.price!=='high' || lujo(d)));
+      if(quedan.length>=Math.min(3,minNeeded)) items = quedan;
+      items.forEach(d=>{ if(!lujo(d)) d._tier += 0.3; });
+    }
+  }
+  items.forEach(d=>{ if(want.cm!=='FOOD' && d.cm!==want.cm && d.src==='lista') d._tier += 0.2; if((p.price==='low' || p.maxEuro) && want.meal && pdPrice(d)==null) d._tier += 0.4; });
   if(p.dog){ const terr=d=>/terraz|patio|jardin|parque|aire libre/.test(pdNorm((d.cd||'')+' '+(d.info||'')+' '+d.n))?1:0; items.sort((a,b)=>terr(b)-terr(a)); }
   if(usedStep>0){
     const relaxed = steps.slice(1,usedStep+1).map(s=>s.name).filter(Boolean);
@@ -5361,7 +5604,7 @@ function pdSort(items, p, ref){
     return items.sort((a,b)=>{
       if(a._d==null && b._d==null) return rentaNotaOrden(b)-rentaNotaOrden(a);
       if(a._d==null) return 1; if(b._d==null) return -1;
-      return (a._d - b._d) + (rentaNotaOrden(b)-rentaNotaOrden(a))*0.8 + ((b.mr?1:0)-(a.mr?1:0))*0.8;
+      return (a._d - b._d) + ((a._tier||0)%1-(b._tier||0)%1)*1.5 + (rentaNotaOrden(b)-rentaNotaOrden(a))*0.8 + ((b.mr?1:0)-(a.mr?1:0))*0.8;
     });
   }
   const sorted = items.sort((a,b)=>{
@@ -5386,7 +5629,11 @@ function pdSpread(sorted){
   });
   return out;
 }
+// Una sola sede de cada cadena entre los primeros (las demás van detrás): 8 opciones distintas, no 5 veces la misma
+function pdMarca(n){ const w = pdNorm(n).replace(/[^a-z0-9ñ ]/g,' ').split(/\s+/).filter(Boolean); return /^(restaurante|ristorante|la|el|los|las|bar|cafe|taberna|casa|sushi|mercado|pizza|pizzeria|cerveceria|the|asador|churreria|chocolateria|karaoke|tablao|museo|museu|teatro|bodega|heladeria|pasteleria|sidreria|parque|arroceria|restaurant|gelateria|meson|sala|club|kebab|irish|cocteleria|azotea|terraza|hamburguesas|rooftop|parrilla|marisqueria|panaderia|centro|santa|san|don|dona|mr|new|gran)$/.test(w[0]||'') ? w.slice(0,2).join(' ') : (w[0]||''); }
+function pdVariado(arr){ const v = new Set(), a = [], b = []; arr.forEach(d=>{ const k = pdMarca(d.n); if(k.length>3 && v.has(k)) b.push(d); else { v.add(k); a.push(d); } }); return a.concat(b); }
 function pdShuffleTop(arr, keep, shuffle){
+  arr = pdVariado(arr);
   if(!shuffle) return arr.slice(0,keep);
   const top = arr.slice(0, Math.min(arr.length, keep*2));
   for(let i=top.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [top[i],top[j]]=[top[j],top[i]]; }
@@ -5682,7 +5929,72 @@ function pdPlaceToItem(pl, cm, city){
     priceLevel:pls[pl.priceLevel]||'', link:pl.googleMapsUri||null, city:city||'', _places:pl,
     lat:pl.location?pl.location.latitude:undefined, lon:pl.location?pl.location.longitude:undefined, locationVerified:!!pl.location};
 }
+// Matiz concreto (cocina, plato o actividad) que se pidió para esta parte
+function pdMatiz(want, p){
+  const l = (p.subs||[]).filter(x=>(x.on ? x.on===want.id : !!want.meal) && !x.soft && PD_OSM[pdClaveOsm(x.label)]);
+  return l.find(x=>x.dish && !x.diet) || l.find(x=>!x.diet) || l[0] || null;
+}
+const PD_TILDES = {hammam:'baños árabes', padel:'pádel', rocodromo:'rocódromo', ceramica:'cerámica', 'menu del dia':'menú del día', exposicion:'exposición', monologo:'monólogos', roscon:'roscón', churreria:'churrería', chocolateria:'chocolatería', heladeria:'heladería', reposteria:'repostería', marisqueria:'marisquería', arroceria:'arrocería', sidreria:'sidrería', irlandes:'irlandés', gallego:'gallega', asturiano:'asturiana', vasco:'vasca', andaluz:'andaluza', chuleton:'chuletón', 'cafe de especialidad':'café de especialidad', bufe:'bufé', tequeno:'tequeño', racion:'raciones', croqueta:'croquetas', ostra:'ostras', empanada:'empanadas', arepa:'arepas', 'cerveza artesana':'cerveza artesana', patinar:'patinaje', celiaco:'sin gluten', jamon:'jamón', monologos:'monólogos', pasteleria:'pastelería', panaderia:'panadería', electronica:'electrónica', paella:'paella'};
+function pdBonito(l){ return PD_TILDES[l] || l; }
+function pdClaveOsm(l){ const n = String(l||''); return PD_OSM[n]!==undefined ? n : /^cerveza artesan/.test(n) ? 'cerveza artesan' : n; }
+// Busca ese matiz en los locales de OpenStreetMap descargados: primero en la zona, luego cada vez más lejos
+async function pdExacto(want, p, limit){
+  const su = pdMatiz(want, p); if(!su || !window.RentaFreeSearch) return null;
+  const spec = PD_OSM[pdClaveOsm(su.label)];
+  const dieta = (p.subs||[]).filter(x=>x.diet && x!==su && (!x.on || x.on===want.id)).map(x=>PD_OSM[x.label]).filter(Boolean);
+  const c = p.place ? p.place : (p.near && typeof userCoords!=='undefined' && userCoords ? {lat:userCoords.lat, lon:userCoords.lon, r:1.2} : {lat:40.4200, lon:-3.6980, r:4});
+  const cerrados = new Set(DATA.filter(d=>/^Cerrado/.test(d.e||'')).map(d=>pdNorm(d.n)));
+  const CATM = {cafe:/cafe|ice_cream|bakery|pastry|confectionery|bubble_tea|fast_food|restaurant/};
+  const casa = (t, s)=>{
+    const n = pdNorm(t.name), k = pdNorm(t.cuisine||'');
+    if(s.no && s.no.test(n)) return false;
+    if(s.a && !(s.a.test(t.amenity||'') || (want.id==='cafe' && CATM.cafe.test(t.shop||'')))) return false;
+    return !!((s.n && s.n.test(n)) || (s.c && s.c.test(k)) || (s.t && s.t(t)) || s.y);
+  };
+  // la dieta se cumple además del tipo: «pizza sin gluten» = pizzería con opción sin gluten
+  const TIPO = {ita:/ital|pizza|pasta/, burger:/burger|hamburg/, mex:/mexic|tex-?mex|taco/, asia:/asia|chin|japan|sushi|thai|korea|vietnam|indian|ramen/, carne:/steak|grill|argentin|barbecue|meat/, esp:/spanish|regional|mediterr|tapas|local/, cafe:/coffee|brunch|breakfast|cake|cafe|pastry|bakery/};
+  const deTipo = t => { const r = TIPO[want.id]; return !r || r.test(pdNorm((t.cuisine||'')+' '+t.name)) || (want.id==='cafe' && (t.amenity==='cafe' || /bakery|pastry/.test(t.shop||''))); };
+  const buscar = async s => {
+    const out = [], vistos = new Set();
+    for(const R of [...new Set([Math.max(0.6, c.r*1.1), Math.max(1.5, c.r*2), 5, 12, 28])].filter(x=>!p.maxWalk || x<=Math.max(0.6, c.r*1.1)).sort((a,b)=>a-b)){
+      const all = await RentaFreeSearch.tilesAround(c.lat, c.lon, R*1000); if(!all) return null;
+      const anillo = [];
+      for(const [lat, lon, t] of all){
+        const k = pdNorm(t.name); if(vistos.has(k) || cerrados.has(k) || /\(cerrado|cerrado (temporal|definit)/.test(k)) continue;
+        const d = haversine(c.lat, c.lon, lat, lon); if(d>R) continue;
+        if(!casa(t, s) || !dieta.every(x=>casa(t, Object.assign({}, x, {a:null})))) continue;
+        if(s.solo && !deTipo(t)) continue;
+        const it = pdPlaceToItem(RentaFreeSearch.toPlace(t, lat, lon), want.cm==='FOOD'?'Restaurante (general)':want.cm, '');
+        it._exacto = true; it.fromMap = true;
+        const RAMA = {cachopo:'asturiana',fabada:'asturiana',pulpo:'gallega',gazpacho:'andaluza',salmorejo:'andaluza',ceviche:'peruana',cochinillo:'asador castellano',cordero:'asador castellano',lechazo:'asador castellano',chuleton:'carnes a la brasa',wagyu:'carnes a la brasa',arepa:'venezolana',curry:'india',cuscus:'marroquí',moussaka:'griega',picante:'',omakase:'japonesa',sidra:'sidrería',ostra:'marisquería',feijoada:'brasileña',exposicion:'museo'};
+        const rama = RAMA[su.label], enNombre = k.includes(pdDishStem(su.label));
+        it.cd = rama!=null && !enNombre ? (rama && rama.charAt(0).toUpperCase()+rama.slice(1)) : su.label==='para ver el fútbol' ? 'Pub / bar de deportes' : (l=>l.charAt(0).toUpperCase()+l.slice(1))(pdBonito(su.label));
+        if(!it.oh && t.opening_hours) it.oh = t.opening_hours;
+        const q = (t.website||t['contact:website']?1.2:0)+(t.opening_hours?0.8:0)+(s.n && s.n.test(k)?1:0)+(s.t && s.t(t)?0.6:0);
+        vistos.add(k); anillo.push({it, sc:q - d/Math.max(1, R)*1.5});
+      }
+      anillo.sort((a,b)=>b.sc-a.sc); out.push(...anillo.map(x=>x.it));
+      if(out.length >= Math.min(limit||8, 6) || (R>=5 && out.length>=3)) break;
+    }
+    return out.slice(0, limit||8);
+  };
+  let items = await buscar(spec); if(!items) return null;
+  let aprox = false;
+  if(p.place && spec.alt){
+    const lim = Math.max(1, c.r*1.4), km = d=>haversine(c.lat,c.lon,d.lat,d.lon), dentro = items.filter(d=>km(d)<=lim);
+    if(dentro.length<3){ const cerca = ((await buscar(Object.assign({a:spec.a}, spec.alt)))||[]).filter(d=>km(d)<=lim && !dentro.some(x=>x.n===d.n)); cerca.forEach(x=>{ x.cd=''; });
+      if(cerca.length){ const out = dentro.concat(cerca, items.filter(d=>!dentro.includes(d) && !cerca.some(x=>x.n===d.n))).slice(0, limit||8); out._aprox = pdBonito(su.label); out._aproxQue = dentro.length ? 'algunos' : 'ninguno'; return out; } }
+  }
+  if(items.length<3 && spec.alt){ const s2 = Object.assign({a:spec.a}, spec.alt); const mas = (await buscar(s2))||[]; mas.forEach(x=>{ x.cd = ''; }); mas.length && (aprox = items.length ? 'algunos' : 'ninguno'); items = items.concat(mas.filter(x=>!items.some(y=>y.n===x.n))).slice(0, limit||8); }
+  if(aprox){ items._aprox = pdBonito(su.label); items._aproxQue = aprox; }
+  return items;
+}
 async function pdLive(want, p, cityName, limit){
+  if(want._or && want._or.length){
+    const partes = await Promise.all([want].concat(want._or).map(w=>pdLive(Object.assign({}, w, {_or:null}), p, cityName, limit)));
+    const items = []; for(let i=0;i<Math.max(...partes.map(x=>(x.items||[]).length));i++) partes.forEach(x=>{ if((x.items||[])[i]) items.push(x.items[i]); });
+    return {items:items.slice(0,limit), error:items.length?null:partes[0].error};
+  }
   const timeout = new Promise(res=>setTimeout(()=>res({items:[], error:'el mapa abierto tarda demasiado; te enseño lo que ya tengo'}), 9000));
   const r = await Promise.race([pdLiveCore(want, p, cityName, limit), timeout]);
   if(r && Array.isArray(r.items)) r.items = r.items.filter(d=>!pdExcluido(d,p) && (!p.m30 || (Number.isFinite(d.lat) && rentaDentroM30(d))) && (!p.m30out || (Number.isFinite(d.lat) && !rentaDentroM30(d))) && (!p.capital || !Number.isFinite(d.lat) || haversine(40.4168,-3.7038,d.lat,d.lon)<=12) && !(p.indoor && rentaOutdoor(d)) && pdPriceOk(d,p) && pdDishOk(d,p,want) && !(d.cm==='Shisha Lounge' && want.id!=='shisha') && !/hostel/i.test(d.n||''));
@@ -5690,18 +6002,33 @@ async function pdLive(want, p, cityName, limit){
 }
 async function pdLiveCore(want, p, cityName, limit){
   const rel = p.subs.filter(x=> x.on ? x.on===want.id : !!want.meal); const sub = rel.length ? rel[0].label : '';
+  if(!cityName){
+    try{ const ex = await pdExacto(want, p, limit);
+      if(ex && ex.length){ if(ex._aprox) p.notes_live = (p.notes_live||[]).concat(ex._aproxQue==='algunos' ? `Pocos sitios anuncian «${ex._aprox}»: completo con locales donde es normal encontrarlo. Confírmalo antes de ir.` : `Ningún sitio cercano anuncia «${ex._aprox}» en el mapa: te pongo locales donde es normal encontrarlo. Confírmalo antes de ir.`); return {items:ex, error:null}; }
+      if(ex) return {items:[], error:null, vacio:true};   // se miró todo y no hay: mejor decirlo que rellenar con otra cosa
+    }catch(e){}
+  }
   const zone = p.zoneLabels[0] || '';
   const place = cityName ? cityName : (zone ? zone+' Madrid' : 'Madrid');
   const q = `${want.q} ${p.cuisineWord||sub} ${p.price==='low'?'barato':p.price==='high'?'lujo':''} en ${place}`.replace(/\s+/g,' ').trim();
-  const bias = (!cityName && p.place) ? {circle:{center:{latitude:p.place.lat,longitude:p.place.lon},radius:Math.round(p.place.r*1000)}} : null;
-  const r = await placesTextSearchAsync(bias ? q.replace(/ en .*$/,'') : q, bias, Math.max(8,limit||8));
+  const amplio = !cityName && !p.place && (p.m30out || p.area);
+  const bias = amplio ? {circle:{center:{latitude:({norte:40.485,sur:40.375}[p.area]||40.430),longitude:({este:-3.620,oeste:-3.760}[p.area]||-3.690)},radius:6000}} : (!cityName && p.place) ? {circle:{center:{latitude:p.place.lat,longitude:p.place.lon},radius:Math.round(p.place.r*1000)}} : null;
+  const r = await placesTextSearchAsync(bias ? q.replace(/ en .*$/,'') : q, bias, amplio ? 200 : Math.max(8,limit||8));
   if(!r.results) return {items:[], error:r.error};
-  return {items:r.results.slice(0,limit).map(pl=>pdPlaceToItem(pl, want.cm==='FOOD'?'Restaurante (general)':want.cm, cityName?cityName:'')), error:null};
+  return {items:r.results.slice(0,amplio ? 200 : limit).map(pl=>pdPlaceToItem(pl, want.cm==='FOOD'?'Restaurante (general)':want.cm, cityName?cityName:'')), error:null};
 }
 
 // ---- construcción de lista ----
+function pdSinResultado(out, label, p){
+  const zona = (p.zoneLabels||[])[0];
+  label = pdBonito(label);
+  out.notes.push(`No tengo ningún sitio de «${label}»${zona?' en '+zona:''}, ni en la lista ni en el mapa. Prefiero decírtelo antes que rellenar con otra cosa.`);
+  out.buscar = label + (zona ? ' en '+zona : '') + ' Madrid';
+}
 async function pdBuildList(p, shuffle){
+  p.notes_live = [];
   const out = await pdBuildListCore(p, shuffle);
+  out.notes.push(...new Set(p.notes_live));
   if(p.openNow || p.time!=null){
     const now = new Date(), nm = p.openNow ? now.getHours()*60+now.getMinutes() : p.time;
     planOpenAt.dow = p.openNow ? null : planDowFrom(p.dayLabel);
@@ -5762,6 +6089,7 @@ async function pdBuildListCore(p, shuffle){
       const r = await pdLive(w, p, p.city, qty);
       if(r.error){ out.notes.push('Mapa: '+r.error); }
       items = r.items;
+      if(!items.length){ out.notes = out.notes.filter(n=>!/^Mapa: /.test(n)); const c = p.city.replace(/\b\w/g,x=>x.toUpperCase()); out.notes.push(`Mi lista es de la Comunidad de Madrid y ahora no puedo consultar el mapa de ${c}. Te dejo la búsqueda hecha.`); out.buscar = w.label.replace(/^\S+\s/,'')+' en '+c; }
     } else {
       const f = pdFilter(w, p, new Set(), qty, p.newOnes);
       if(p.zones.length){
@@ -5783,7 +6111,12 @@ async function pdBuildListCore(p, shuffle){
           const r = await pdLive(w, p, null, qty*2);
           const have = new Set(items.map(i=>pdNorm(i.n)));
           const extra = (r.items||[]).filter(i=>!have.has(pdNorm(i.n)));
-          if(extra.length) out.notes.push(`En tu lista había ${items.length} para "${w.label}" en ${p.zoneLabels.join(', ')}; añadí ${Math.min(extra.length,qty-items.length)} sitios reales de esa zona.`);
+          if(extra.length){
+            const que = (su=>su ? pdBonito(su.label) : w.label.replace(/^\S+\s/,''))(pdMatiz(w,p)), R = p.place ? Math.max(1, p.place.r*1.3) : 0;
+            const km = p.place ? extra.slice(0,Math.max(0,qty-items.length)).filter(planHasCoords).map(d=>haversine(p.place.lat,p.place.lon,d.lat,d.lon)) : [], cerca = items.length + km.filter(k=>k<=R).length;
+            if(p.place && km.some(k=>k>R)) out.notes.push(cerca ? `En ${p.zoneLabels.join(', ')} solo hay ${cerca} de «${que}»; el resto son los siguientes más cercanos (tienes la distancia en cada uno).` : `En ${p.zoneLabels.join(', ')} no tengo nada de «${que}»: te pongo lo más cercano, desde ${Math.min(...km).toFixed(1).replace('.',',')} km.`);
+            else out.notes.push(`En la lista había ${items.length||'pocos'} de «${que}» en ${p.zoneLabels.join(', ')}; completo con sitios del mapa de esa zona.`);
+          }
           else if(r.error) out.notes.push('Mapa: '+r.error);
           items = items.concat(extra.map(d=>p.place && planHasCoords(d) ? Object.assign({}, d, {_d:haversine(p.place.lat,p.place.lon,d.lat,d.lon)}) : d)).slice(0,qty);
         }
@@ -5798,8 +6131,9 @@ async function pdBuildListCore(p, shuffle){
             let pool = pdFilter(w, Object.assign({}, p, {place:null, zones:[], zoneLabels:[], m30:false}), new Set(), 9999, false).items;
             const dzLabel = dz ? p.subs.find(x=>x.dish && x.on===w.id).label : '';
             if(dz && pool.some(d=>d._tier<3)) pool = pool.filter(d=>d._tier<3);
+            if(dz && w.id==='ocio' && !pool.some(d=>pdDishOk(d,p,w))){ pdSinResultado(out, dzLabel, p); out.sections.push({want:w, items:[]}); continue; }
             if(dz && !pool.length) pool = pdFilter(w, Object.assign({}, p, {place:null, zones:[], zoneLabels:[], m30:false, subs:p.subs.filter(x=>!(x.dish && x.on===w.id))}), new Set(), 9999, false).items;
-            if(dz && !pool.some(d=>pdDishOk(d,p,w))) out.notes.push(`No encuentro sitios de «${dzLabel}» ni en tu lista ni en el mapa de esa zona; te dejo "${w.label}" cerca de ${p.zoneLabels.join(', ')}. Vuelve a probar en un momento.`);
+            if(dz && !pool.some(d=>pdDishOk(d,p,w))) out.notes.push(`No encuentro sitios de «${pdBonito(dzLabel)}» ni en tu lista ni en el mapa de esa zona; te dejo "${w.label}" cerca de ${p.zoneLabels.join(', ')}. Vuelve a probar en un momento.`);
             items = pool.filter(d=>d.locationVerified&&Number.isFinite(d.lat)&&(!p.m30||rentaDentroM30(d))&&(!p.m30out||!rentaDentroM30(d))).map(d=>Object.assign({},d,{_d:haversine(zp[0],zp[1],d.lat,d.lon)})).filter(d=>d._d<=4).sort((a,b)=>a._d-b._d).slice(0,qty);
             if(items.length) out.notes.push(`No tengo "${w.label}" en ${p.zoneLabels.join(', ')}; te dejo los más cercanos de tu lista (con la distancia).`);
           }
@@ -5816,12 +6150,15 @@ async function pdBuildListCore(p, shuffle){
           const r = await pdLive(w, p, null, qty*2);
           const have = new Set(items.map(i=>pdNorm(i.n)));
           const extra = (r.items||[]).filter(i=>!have.has(pdNorm(i.n)));
-          if(extra.length) out.notes.push(`En tu lista ${items.length? 'solo había '+items.length : 'no había ninguno'} de «${dishSub.label}»; añadí sitios reales del mapa que lo tienen.`);
+          if(extra.length) out.notes.push(`En tu lista ${items.length? 'solo había '+items.length : 'no había ninguno'} de «${pdBonito(dishSub.label)}»; añado sitios del mapa de ese tipo (confirma la carta o el horario).`);
           items = items.concat(extra).slice(0,qty);
-          if(!items.length){
+          if(!items.length && w.id==='ocio'){
+            // no hay: se dice y se ofrece buscarlo en Google Maps, en vez de rellenar con parques o escape rooms
+            pdSinResultado(out, dishSub.label, p);
+          } else if(!items.length){
             const sinPlato = pdFilter(w, Object.assign({}, p, {subs:p.subs.filter(x=>x!==dishSub)}), new Set(), 9999, false).items;
             items = pdShuffleTop(pdSort(f.items.length ? f.items : sinPlato, p), qty, shuffle);
-            out.notes.push(`No encontré sitios concretos de «${dishSub.label}»${r.error?' (el mapa no respondió)':''}; te dejo lo más parecido de "${w.label}".`);
+            out.notes.push(`No encontré sitios concretos de «${pdBonito(dishSub.label)}»${r.error?' (el mapa no respondió)':''}; te dejo lo más parecido de "${w.label}".`);
           }
         }
         out.sections.push({want:w, items});
@@ -5833,7 +6170,7 @@ async function pdBuildListCore(p, shuffle){
         const r = await pdLive(w, p, null, qty);
         const have = new Set(items.map(i=>pdNorm(i.n)));
         const extra = (r.items||[]).filter(i=>!have.has(pdNorm(i.n)) && !DATA.some(d=>pdNorm(d.n)===pdNorm(i.n)));
-        if(extra.length){ items = items.concat(extra).slice(0,qty); out.notes.push(`Mi lista solo tenía ${items.length-extra.length} para "${w.label}", completé con sitios del mapa en vivo.`); }
+        if(extra.length){ const habia = items.length, su = pdMatiz(w,p); items = pdVariado(items.concat(extra)).slice(0,qty); out.notes.push(`${habia ? 'En la lista solo había '+habia : 'En la lista no había ninguno'} de «${su ? pdBonito(su.label) : w.label.replace(/^\S+\s/,'')}»: completo con sitios del mapa.`); }
         if(r.error) out.notes.push('Mapa: '+r.error);
       } else if(items.length<qty){
         out.notes.push(`Solo tengo ${items.length} para "${w.label}" con esos filtros.`);
@@ -5848,6 +6185,7 @@ async function pdBuildListCore(p, shuffle){
 async function pdBuildPlan(p){
   planOpenAt.dow = planDowFrom(p.dayLabel);
   planWalkRoute.turistico = !!p.tourist;
+  p.notes_live = [];
   try{ window.rentaEvento && rentaEvento('plan-pideme'); }catch(e){}
   const out = {stops:[], notes:[]};
   const used = new Set();
@@ -5865,6 +6203,8 @@ async function pdBuildPlan(p){
   else if(first.meal) t = (first._meal||meal)==='comida' ? 14*60 : 21*60;
   else if(first.id==='paseo'){ const nx=wants.find(x=>x.id!=='paseo'); t = nx && nx.meal && (nx._meal||meal)==='comida' ? 12*60 : nx && (['cock','disco','shisha','roof'].includes(nx.id) || nx._meal==='cena' || (nx.meal && meal==='cena')) ? 18*60+30 : 17*60; }
   else if(['cock','tapas','roof'].includes(first.id) && wants[1] && (wants[1]._meal||(wants[1].meal?meal:null))==='cena') t = 19*60+30;
+  else if(['cock','tapas','roof'].includes(first.id) && wants[1] && (wants[1]._meal||(wants[1].meal?meal:null))==='comida') t = 12*60+45;
+  else if(first.id==='cafe' && wants.slice(1).some(x=>x.meal && (x._meal||meal)==='comida')) t = 10*60+30;
   else if(first.id==='cafe') t = 17*60+30;
   else if(first.id==='ocio') t = 18*60;
   else if(first.id==='tapas') t = 20*60;
@@ -5941,7 +6281,8 @@ async function pdBuildPlan(p){
     if(w.id==='cock' && t>=0 && t<19*60 && i>0) t = 20*60;
     if(w.id==='shisha' && i>0 && t<22*60) t = 22*60;
     if(w.id==='disco' && t<23*60+30) t = 24*60;
-    { const win = PLAN_WIN[w.cm]; if(win && t>win[1]){ out.notes.push(`${w.label} a las ${pdFmt(t)} ya no es buena hora (suelen cerrar antes); lo he quitado.`); continue; }
+    const ocioNoche = w.id==='ocio' && p.subs.some(x=>x.on==='ocio' && /karaoke|bol(era|os)|billar|dardos|jazz|flamenco|tablao|arcade|juegos de mesa|escape|teatro|cine|concierto|monologo|comedia|musical/.test(x.label));
+    { const win = ocioNoche ? [10*60,25*60] : PLAN_WIN[w.cm]; if(win && t>win[1]){ out.notes.push(`${w.label} a las ${pdFmt(t)} ya no es buena hora (suelen cerrar antes); lo he quitado.`); continue; }
       if(win && t<win[0] && !(i===0&&p.time!=null)) t = win[0]; }
     t = planR15(t);
     let item=null, anchor=null, anchorName='', pw=p;
@@ -5973,7 +6314,7 @@ async function pdBuildPlan(p){
     } else {
       pw = w._place ? Object.assign({}, p, {place:w._place, zones:[pdNorm(w._place.n)], zoneLabels:[w._place.n]}) : p;
       const f = pdFilter(w, pw, used, 3, false);
-      if(p.subs.some(x=>x.dish && x.on===w.id)){ const ex=f.items.filter(d=>d._tier<3); if(ex.length) f.items=ex; else out.notes.push(`No tengo sitios de «${p.subs.find(x=>x.dish&&x.on===w.id).label}» en tu lista; te pongo lo más parecido.`); }
+      if(p.subs.some(x=>x.dish && x.on===w.id)){ const ex=f.items.filter(d=>d._tier<3); if(ex.length) f.items=ex; else { f.parecidos=f.items; f.items=[]; } }
       if(p.zones.length && !p.place) f.items = f.items.filter(d=>d._tier<2);   // el plan se queda en la zona pedida
       // (las notas de «aflojé la distancia» sobran en un plan: cada parada ya dice a cuánto está)
       const farFromPrev = w._place && prev && planHasCoords(prev) && haversine(prev.lat,prev.lon,w._place.lat,w._place.lon) > Math.max(1, w._place.r*1.3);
@@ -5991,8 +6332,9 @@ async function pdBuildPlan(p){
           const all = f.items.concat(cands).filter(d=>planHasCoords(d)&&planOpenAt(d,t)!==false).map(d=>({d,km:haversine(anchor[0],anchor[1],d.lat,d.lon)})).sort((a,b)=>a.km-b.km);
           if(all[0]){ item = all[0].d; out.notes.push(`No hay "${w.label.replace(/^\S+\s/,'')}" a menos de ${p.maxWalkLabel} de ${anchorName}; el más cercano es ${item.n}, a unos ${Math.round(all[0].km*1.25*1000/50)*50} m andando.`); }
         }
-        if(!item && r.error) out.notes.push('Mapa: '+r.error);
-        if(item) out.notes.push(`"${w.label}": no tenía nada en tu lista${pw.zoneLabels && pw.zoneLabels.length?' en '+pw.zoneLabels.join(', '):''}, así que elegí un sitio real del mapa.`);
+        if(!item && f.parecidos && f.parecidos.length){ item = planPickNear(f.parecidos, anchor, t, 3, maxKm); if(item) out.notes.push(`No encuentro «${pdBonito(p.subs.find(x=>x.dish&&x.on===w.id).label)}» abierto a esa hora por la zona; te pongo lo más parecido.`); }
+        else if(!item && r.error) out.notes.push('Mapa: '+r.error);
+        else if(item) out.notes.push(`"${w.label}": no tenía nada en tu lista${pw.zoneLabels && pw.zoneLabels.length?' en '+pw.zoneLabels.join(', '):''}, así que elegí un sitio real del mapa.`);
       }
     }
     if(item && !w._fixed && !p.city && anchor && planHasCoords(item) && !p.maxWalk){
@@ -6060,7 +6402,7 @@ function pdUnderstoodHTML(p, mode){
   chips.push(mode==='plan' ? '🧭 Plan completo' : '📋 Lista de opciones');
   if(p.qty && mode==='lista') chips.push('🔢 '+p.qty+' opciones');
   p.wants.forEach(w=>chips.push(w.label));
-  p.subs.forEach(s=>chips.push('🏷️ '+s.label));
+  [...new Set(p.subs.filter(s=>!s.implicito).map(s=>pdBonito(s.label)))].forEach(l=>chips.push('🏷️ '+l));
   if(p.zoneLabels.length) chips.push('📍 '+p.zoneLabels.join(', '));
   (p.fixedNames||[]).forEach(n=>chips.push('📌 '+n));
   (p.namedQueries||[]).forEach(n=>chips.push('🔎 '+n));
@@ -6121,7 +6463,7 @@ const PD_EV_CATS = [
   ['Gastronomía', /\b(feria gastronomica|mercadillo|jornadas gastronomicas|gastronomia)\b/],
   ['Deporte', /\b(carrera popular|deporte|deportivo)\b/]
 ];
-const PD_EV_INTENT = /\b(eventos?|que hay|que hacer|que se puede hacer|agenda|actividad(es)?|planes? (gratis|culturales?)|algo cultural|cultural(es)?|conciertos?|teatro|exposicion(es)?|festival(es)?|espectaculos?|monologos?|musica en directo|talleres?|mercadillos?|cine)\b/;
+const PD_EV_INTENT = /\b(eventos?|que hay|que hacer|que se puede hacer|agenda|actividad(es)?|planes? (gratis|culturales?)|algo cultural|cultural(es)?|conciertos?|teatro|exposicion(es)?|expos?|festival(es)?|espectaculos?|monologos?|musica en directo|talleres?|mercadillos?|cine|circo|ballet|danza|zarzuela|titeres|belenes)\b/;
 function pdEvRange(text){
   const t = new Date(); t.setHours(12,0,0,0);
   const iso = d=>d.toISOString().slice(0,10), add=(n)=>{const d=new Date(t); d.setDate(t.getDate()+n); return d;};
@@ -6143,7 +6485,7 @@ async function pdEventsFor(p){
   const intent = (otherWants ? new RegExp(strong).test(tx) : PD_EV_INTENT.test(tx)) && !/\b(sitio|restaurante|bar|local) (de|con) (cine|teatro)\b/.test(tx);
   const evWords = PD_EV_CATS.filter(([,re])=>re.test(text)).map(([c])=>c);
   const dated = /\b(hoy|manana|finde|fin de semana|sabado|domingo|viernes|esta semana|esta tarde|esta noche)\b/.test(text);
-  if(!(intent || evWords.includes('Infantil') || (evWords.length && dated))) return null;
+  if(!(intent || (evWords.includes('Infantil') && !otherWants) || (evWords.some(c=>c!=='Infantil') && dated))) return null;
   const evRes = PD_EV_CATS.filter(([c])=>evWords.includes(c)).map(([,re])=>re);
   const all = await pdLoadEventos(); if(!all.length) return null;
   const [a,b,label] = pdEvRange(text);
@@ -6157,6 +6499,11 @@ async function pdEventsFor(p){
   const titleHit = e => evRes.some(re=>re.test(pdNorm(e.n)));
   let list = all.filter(e=>e.start<=b && e.end>=a && (!evWords.length || evWords.includes(e.cat) || titleHit(e)) && (!free || e.free));
   if(center) list = list.filter(e=>e.lat && haversine(center.lat,center.lon,Number(e.lat),Number(e.lon))<=center.r);
+  // «monólogos», «mercadillo», «jazz»: si hay eventos que lo dicen, solo esos; si no, se avisa
+  const PAL = [['monólogos',/monolog|stand ?up|\bcomedia\b|humor/],['mercadillos',/mercadill|mercado|feria/],['jazz',/jazz/],['flamenco',/flamenc/],['títeres',/titere|marioneta/],['danza',/danza|ballet/],['ópera o zarzuela',/opera|zarzuela/],['circo',/circo/],['magia',/magia|mago/],['belenes',/belen/],['gospel',/gospel/]].find(([,re])=>re.test(text));
+  let sinPalabra = '';
+  if(PAL){ const con = list.filter(e=>PAL[1].test(pdNorm(e.n))); if(con.length) list = con; else { sinPalabra = PAL[0]; if(p.wants.some(w=>w.id==='ocio')) return null; if(PAL[0]==='mercadillos') list = list.filter(e=>/navid|feria|artesan/.test(pdNorm(e.n))); } }
+  else if(evWords.length===1 && evWords[0]==='Teatro y danza'){ const con = list.filter(e=>e.cat==='Teatro y danza'); if(con.length>=2) list = con; }
   const now=new Date(), todayIso=new Date(now.getTime()-now.getTimezoneOffset()*6e4).toISOString().slice(0,10), nowMin=now.getHours()*60+now.getMinutes();
   list = list.filter(e=>!(e.start===e.end && e.end===todayIso && e.time && (+e.time.slice(0,2))*60+(+e.time.slice(3,5)) < nowMin-30));
   const kids = evWords.includes('Infantil');
@@ -6176,9 +6523,9 @@ async function pdEventsFor(p){
     <div class="agenda-links">${e.url?`<a href="${pdEsc(e.url)}" target="_blank" rel="noopener">Ver evento ↗</a>`:''}${e.lat&&typeof radarNavHtml==='function'?radarNavHtml(e.place||e.n,'',Number(e.lat),Number(e.lon),'agenda-nav'):''}</div></article>`;
   const top = list.slice(0,6);
   const kind = evWords.length ? evWords.join(' / ').toLowerCase() : 'eventos';
-  const html = top.length
+  const html = (sinPalabra ? `<div class="pideNote">🎟️ No veo ${pdEsc(sinPalabra)} en la agenda para ${pdEsc(label)}. Esto es lo más parecido:</div>` : '') + (top.length
     ? `<div class="secTitle">🎟️ ${pdEsc(kind.charAt(0).toUpperCase()+kind.slice(1))} ${pdEsc(label)}${pdEsc(where)} <small>${list.length} en la agenda del Ayuntamiento</small></div><div class="pdEvents">${top.map(card).join('')}</div>`
-    : `<div class="pideNote">🎟️ No hay ${pdEsc(kind)} en la agenda municipal para ${pdEsc(label)}${pdEsc(where)}. Mira la pestaña Eventos para otras fechas.</div>`;
+    : `<div class="pideNote">🎟️ No hay ${pdEsc(kind)} en la agenda municipal para ${pdEsc(label)}${pdEsc(where)}. Mira la pestaña Agenda para otras fechas.</div>`);
   return {list, top, html, label, onlyEvents: p.wants.every(w=>w.id==='ocio')};
 }
 
@@ -6206,12 +6553,16 @@ async function pdRun(shuffle){
   }
   if(ev){
     p.wants = p.wants.filter(w=>w.id!=='ocio');
-    const e = ev.top.find(x=>x.time && x.lat && !(p.kids && +x.time.slice(0,2)>=17)) || null;
+    const cenaDespues = p.wants.some(w=>['cock','disco','shisha'].includes(w.id)) || (p.wants.some(w=>w.meal) && p.meal!=='comida');
+    const hE = x=>+x.time.slice(0,2);
+    const e = (cenaDespues && !p.kids && ev.list.find(x=>x.time && x.lat && hE(x)>=17 && hE(x)<=22)) || (cenaDespues && !p.kids ? null : ev.top.find(x=>x.time && x.lat && !(p.kids && hE(x)>=17))) || null;
+    if(!e && cenaDespues && ev.top.length) p.notes.push('No veo en la agenda ningún evento de tarde que encaje justo antes; te dejo los eventos y el plan por separado.');
+    const soloCafe = p.wants.length===1 && p.wants[0].id==='cafe';
     if(e){
       const [hh,mm] = e.time.split(':').map(Number); const extra = {'Música':120,'Teatro y danza':120,'Cine':120,'Exposiciones':90}[e.cat]||90;
-      if(p.time==null && Number.isFinite(hh)) p.time = planR15(hh*60+(mm||0)+extra);
+      if(p.time==null && Number.isFinite(hh)) { p.time = planR15(hh*60+(mm||0)+extra); if(soloCafe && hh>=17) p.time = Math.max(16*60+30, planR15(hh*60+(mm||0)-75)); if(cenaDespues && p.time<20*60+30) p.time = p.wants[0] && p.wants[0].meal ? 20*60+30 : Math.max(p.time, 19*60+30); }
       if(!p.place){ p.place = {n:e.place||e.n, lat:Number(e.lat), lon:Number(e.lon), r:1.2, aliases:[]}; p.zoneLabels=[e.place||e.n]; }
-      p.notes.push(`Después de «${e.n}» (${e.time}${e.place?', '+e.place:''}) te propongo sitios a pocos minutos andando.`);
+      p.notes.push(`${soloCafe && hh>=17 ? 'Antes' : 'Después'} de «${e.n}» (${e.time}${e.place?', '+e.place:''}) te propongo sitios a pocos minutos andando.`);
     }
     p.modeHint = 'plan';
     p._evHtml = ev.html;
@@ -6312,7 +6663,7 @@ async function pdRun(shuffle){
       out.sections.forEach((s,si)=>{
         if(out.sections.length>1 || p.wants.length>1) html += `<div class="secTitle">${s.want.label}</div>`;
 
-        html += s.items.length ? s.items.map((d,ii)=>pdCard(d,{swap:'L:'+si+':'+ii, num:d._num})).join('') : `<div class="emptystate">Nada con esos filtros 😕</div>`;
+        html += s.items.length ? s.items.map((d,ii)=>pdCard(d,{swap:'L:'+si+':'+ii, num:d._num})).join('') : `<div class="emptystate">${out.buscar ? `<a class="ghostBtn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(out.buscar)}" target="_blank" rel="noopener">📍 Buscar «${pdEsc(out.buscar.replace(/ Madrid$/,''))}» en Google Maps</a>` : 'Nada con esos filtros 😕'}</div>`;
       });
       pdRun._items = out.sections.flatMap(s=>s.items);
       if(out.sections.some(s=>s.items.length)) html += `<div class="actionsRow"><button class="ghostBtn" id="pideShuffle">🎲 Otras opciones</button><button class="ghostBtn" data-share-query>🔗 Compartir</button><button class="ghostBtn" data-group-vote>👥 Votar en grupo</button></div>`;
@@ -9102,7 +9453,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v101';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v102';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

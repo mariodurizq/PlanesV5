@@ -13,7 +13,8 @@ SERVIDORES = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.
 TILE_LAT, TILE_LON = 0.04, 0.05      # ≈ 4,4 × 4,2 km
 KEEP = ['name', 'amenity', 'cuisine', 'leisure', 'tourism', 'shop', 'diet:vegan', 'diet:vegetarian', 'diet:gluten_free',
         'outdoor_seating', 'roof', 'sport', 'live_music', 'opening_hours', 'addr:street', 'addr:housenumber', 'addr:city',
-        'addr:postcode', 'website', 'contact:website', 'brand', 'wikidata']
+        'addr:postcode', 'website', 'contact:website', 'brand', 'wikidata',
+        'microbrewery', 'karaoke', 'attraction', 'craft']
 Q = """[out:json][timeout:600][maxsize:1073741824];
 area["ISO3166-2"="ES-MD"]->.a;
 (
@@ -21,6 +22,14 @@ area["ISO3166-2"="ES-MD"]->.a;
   nwr["name"]["leisure"~"^(escape_game|bowling_alley|amusement_arcade|miniature_golf|trampoline_park|sauna|spa)$"](area.a);
   nwr["name"]["tourism"~"^(museum|gallery)$"](area.a);
   nwr["name"]["shop"~"^(pastry|confectionery)$"](area.a);
+  nwr["name"]["shop"="bakery"]["name"~"churr|chocolat|pastel|confiter|roscon|roscón",i](area.a);
+  nwr["name"]["shop"~"^(massage|bubble_tea)$"](area.a);
+  nwr["name"]["leisure"~"^(ice_rink|water_park|dance|public_bath)$"](area.a);
+  nwr["name"]["amenity"~"^(public_bath|dancing_school|planetarium)$"](area.a);
+  nwr["name"]["tourism"~"^(zoo|theme_park|aquarium)$"](area.a);
+  nwr["name"]["sport"~"climbing|padel|karting|paintball|laser_tag|ice_skating|miniature_golf|10pin|bowling|billiards|darts|trampoline|table_tennis"](area.a);
+  nwr["name"]["name"~"karting|paintball|laser ?tag|rocodromo|rocódromo|boulder|climb|realidad virtual|tablao|hammam|baños árabes|balneario|bolera|billar|minigolf|cerámica",i]["leisure"](area.a);
+  nwr["name"]["name"~"paintball|laser ?tag|realidad virtual|tablao|hammam|baños árabes|bolera|billares|cerámica",i]["amenity"](area.a);
 );
 out center tags;"""
 

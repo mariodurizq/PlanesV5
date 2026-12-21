@@ -56,11 +56,9 @@ def ficha():
     cambia('appInfos', i['id'], rl={'primaryCategory': rel('appCategories', 'FOOD_AND_DRINK'), 'secondaryCategory': rel('appCategories', 'TRAVEL')}); print('✔ categorías')
     # Edad: es una guía de bares, copas y shishas, así que las referencias a alcohol y tabaco se declaran frecuentes
     e = uno(api('GET', f'/v1/appInfos/{i["id"]}/ageRatingDeclaration')); at = e['attributes']
-    nivel = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealisticProlongedGraphicOrSadistic', 'violenceRealistic', 'datingAndRelationships']
-    si = ['advertising', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'unrestrictedWebAccess', 'userGeneratedContent', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted']
-    for k in [k for k in nivel + si if k in at]:
-        valor = ('FREQUENT_OR_INTENSE' if k.startswith('alcohol') else 'NONE') if k in nivel else False
-        cambia('ageRatingDeclarations', e['id'], {k: valor}, ok=False)
+    nivel = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealisticProlongedGraphicOrSadistic', 'violenceRealistic']
+    si = ['datingAndRelationships', 'advertising', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'unrestrictedWebAccess', 'userGeneratedContent', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted']
+    cambia('ageRatingDeclarations', e['id'], {k: ('FREQUENT_OR_INTENSE' if k.startswith('alcohol') else 'NONE') if k in nivel else False for k in nivel + si if k in at}, ok=False)
     print('✔ edad; sin contestar:', [k for k, x in uno(api('GET', f'/v1/appInfos/{i["id"]}/ageRatingDeclaration'))['attributes'].items() if x is None])
     cambia('appStoreVersions', v['id'], {'copyright': '2026 Mario', 'releaseType': 'AFTER_APPROVAL'})
     vl = [x for x in api('GET', f'/v1/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')['data'] if x['attributes']['locale'] == 'es-ES'][0]
@@ -94,5 +92,8 @@ def capturas(vl):
     print('✔ capturas:', [(x['state'], x.get('errors')) for x in e])
 def compilacion(a, v):
     b = [x for x in build(a) if x['attributes']['processingState'] == 'VALID']
+    MIN = 23   # la 22 y anteriores llevaban el acceso con Google
+    b = [x for x in b if int(x['attributes']['version']) >= MIN]
+    if not b: print('✘ la compilación sin cuentas aún se está procesando en Apple')
     if b: api('PATCH', f'/v1/appStoreVersions/{v["id"]}/relationships/build', {'data': {'type': 'builds', 'id': b[0]['id']}}); print('✔ compilación elegida:', b[0]['attributes']['version'])
 if __name__ == '__main__': {'estado': estado, 'ficha': ficha}[sys.argv[1]]()

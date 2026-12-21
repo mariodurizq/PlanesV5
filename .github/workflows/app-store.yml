@@ -6,7 +6,7 @@ on:
       accion:
         description: 'Qué hacer'
         type: choice
-        options: [estado, capturas, ficha]
+        options: [estado, capturas, ficha, ficha-sin-capturas]
         default: estado
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Capturas
-        if: ${{ inputs.accion != 'estado' }}
+        if: ${{ inputs.accion == 'capturas' || inputs.accion == 'ficha' }}
         run: |
           tools/construir_sitio.sh _site >/dev/null
           npm install --no-save playwright@1 | tail -2 && npx playwright install --with-deps chromium | tail -2
@@ -33,7 +33,7 @@ jobs:
           b = io.BytesIO(); W.save(b, 'JPEG', quality=60)
           print('\n'.join('MINI ' + x for x in textwrap.wrap(base64.b64encode(b.getvalue()).decode(), 3000)))
           PY
-      - if: ${{ inputs.accion != 'estado' }}
+      - if: ${{ inputs.accion == 'capturas' || inputs.accion == 'ficha' }}
         uses: actions/upload-artifact@v4
         with: { name: capturas, path: capturas }
       - name: App Store Connect
@@ -45,4 +45,5 @@ jobs:
           ACCION: ${{ inputs.accion }}
         run: |
           pip install -q pyjwt cryptography requests
-          python3 tools/appstore.py "$ACCION"
+          python3 tools/appstore.py "${ACCION%-sin-capturas}"
+          python3 tools/appstore.py estado

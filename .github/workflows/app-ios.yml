@@ -10,6 +10,11 @@ on:
         description: 'Subir a TestFlight (necesita los secretos de Apple)'
         type: boolean
         default: false
+      mac:
+        description: 'Tipo de Mac (prueba el otro si GitHub no tiene libres)'
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
   push:
     branches: [main]
     paths: ['app/**', '.github/workflows/app-ios.yml']
@@ -18,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

@@ -3147,7 +3147,7 @@ document.getElementById('distSlider').oninput = (e)=>{
 function getFilteredByCatOnly(){
   return activeCat ? DATA.filter(d=>d.cm===activeCat) : DATA.slice();
 }
-function getFiltered(){
+function getFiltered(sinFavoritos){
   let list = getFilteredByCatOnly();
   if(mode==='guiado'){
     if(userCoords){
@@ -3164,7 +3164,7 @@ function getFiltered(){
     if(selectedZone) list = list.filter(d=>d.z===selectedZone);
     list.sort((a,b)=>(b.v||0)-(a.v||0));
   }
-  if(favoritesOnly) list = list.filter(d=>favoriteNames.has(d.n));
+  if(favoritesOnly && !sinFavoritos) list = list.filter(d=>favoriteNames.has(d.n));
   const query = (venueSearchQuery || '').trim().toLocaleLowerCase('es');
   if(query){
     list = list.filter(d => [d.n,d.z,d.cm,d.cd,d.no].filter(Boolean).join(' ').toLocaleLowerCase('es').includes(query));
@@ -3265,8 +3265,10 @@ function venuePhoto(category){
   return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=82`;
 }
 
-function renderResults(){
+function renderResults(soloLista){
   const {list, sugg} = getFiltered();
+  // «Mis favoritos» filtra la lista de abajo, no el mapa: el mapa enseña siempre todos los sitios
+  const pintaMapa = () => { if(soloLista!==true) renderMapMarkers(favoritesOnly ? getFiltered(true).list : list); };
   lastFilteredList = list;
   updateFavoriteCount();
   const listEl = document.getElementById('resultsList');
@@ -3274,9 +3276,9 @@ function renderResults(){
   document.getElementById('matchCount').textContent = list.length + ' sitios en rango';
   listEl.innerHTML='';
   if(list.length===0 && sugg.length===0){
-    listEl.innerHTML = `<div class="emptystate">Ningún sitio encaja con esos filtros.<br>Prueba a ampliar el radio, cambiar de categoría, o activa "Incluir sugerencias nuevas" arriba 👆</div>`;
+    listEl.innerHTML = favoritesOnly && !favoriteNames.size ? `<div class="emptystate">Aún no tienes favoritos.<br>Toca el corazón ♡ de un sitio y aparecerá aquí.</div>` : `<div class="emptystate">Ningún sitio encaja con esos filtros.<br>Prueba a ampliar el radio, cambiar de categoría, o activa "Incluir sugerencias nuevas" arriba 👆</div>`;
     document.getElementById('loadMoreBtn').style.display='none';
-    renderMapMarkers(list);
+    pintaMapa();
     return;
   }
   const toShow = list.slice(0, visibleCount);
@@ -3332,7 +3334,7 @@ function renderResults(){
       ev.stopPropagation();
       if(favoriteNames.has(d.n)) favoriteNames.delete(d.n); else favoriteNames.add(d.n);
       saveFavoriteNames();
-      if(favoritesOnly && !favoriteNames.has(d.n)){ renderResults(); return; }
+      if(favoritesOnly && !favoriteNames.has(d.n)){ if(favoriteNames.size) renderResults(true); else toggleFavoriteView(); return; }
       favBtn.classList.toggle('is-favorite', favoriteNames.has(d.n));
       favBtn.textContent = favoriteNames.has(d.n) ? '♥' : '♡';
       favBtn.setAttribute('aria-label', favoriteNames.has(d.n) ? 'Quitar de favoritos' : 'Añadir a favoritos');
@@ -3374,7 +3376,7 @@ function renderResults(){
     listEl.appendChild(div);
   });
   document.getElementById('loadMoreBtn').style.display = list.length>visibleCount ? 'block' : 'none';
-  renderMapMarkers(list);
+  pintaMapa();
 
   if(sugg.length){
     const suggHeader = document.createElement('div');
@@ -7115,7 +7117,7 @@ function renderMapMarkers(list){
   const filtroMapa=window.radarMapGroup&&window.radarMapGroup!=='all';
   const base=filtroMapa?DATA.filter(d=>!d.osm).concat(rentaMisSitiosSafe()):(radarCatalogOnMap||[]);
   const mine=base.filter(d=>ok(d)&&gOk(d)&&!d.mr);
-  if(!window.radarMrLayer)window.radarMrLayer=(L.markerClusterGroup?L.markerClusterGroup({maxClusterRadius:58,disableClusteringAtZoom:15,showCoverageOnHover:false,zIndexOffset:1500,
+  if(!window.radarMrLayer)window.radarMrLayer=(L.markerClusterGroup?L.markerClusterGroup({maxClusterRadius:58,disableClusteringAtZoom:15,showCoverageOnHover:false,removeOutsideVisibleBounds:false,zIndexOffset:1500,
     iconCreateFunction:c=>L.divIcon({className:'mr-marker',html:`<div class="mr-pin mr-grupo" role="img" aria-label="${c.getChildCount()} sitios que rentan mazo"><img src="brand/emblema-96.png" alt=""><b>${c.getChildCount()}</b></div>`,iconSize:[40,40],iconAnchor:[20,36]})}):L.layerGroup()).addTo(radarMap);
   window.radarMrLayer.clearLayers();
   DATA.filter(d=>d.mr&&ok(d)&&gOk(d)).forEach(d=>{
@@ -7233,7 +7235,7 @@ function bindRadarPopup(marker,d){
       saveFavoriteNames(); updateFavoriteCount();
       fav.classList.toggle('is-favorite',favoriteNames.has(d.n));
       fav.textContent=favoriteNames.has(d.n)?'♥ Guardado':'♡ Guardar';
-      renderResults();
+      renderResults(true);   // sin repintar el mapa: la ficha abierta se cerraba al guardar
     });
     const planButton=root.querySelector('[data-popup-plan]');
     if(planButton)planButton.addEventListener('click',()=>{if(typeof labAdd==='function')labAdd(d.n);planButton.textContent='✓ Añadido al plan';planButton.disabled=true;});
@@ -7245,7 +7247,7 @@ function bindRadarPopup(marker,d){
         venueSearchQuery=d.n;
         const search=document.getElementById('venueSearch');
         if(search) search.value=d.n;
-        renderResults();
+        renderResults(true);
         setTimeout(()=>document.getElementById('resultsHead')?.scrollIntoView({behavior:'smooth',block:'start'}),80);
       }
       radarMap.closePopup();
@@ -7592,7 +7594,7 @@ function switchTab(tab){
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
-document.getElementById('tabGuiado').onclick = ()=>switchTab('guiado');
+document.getElementById('tabGuiado').onclick = ()=>{ if(favoritesOnly) toggleFavoriteView(); switchTab('guiado'); };
 document.getElementById('tabDirecto').onclick = ()=>switchTab('directo');
 document.getElementById('tabPide').onclick = ()=>switchTab('pide');
 document.getElementById('tabAutoplan').onclick = ()=>switchTab('autoplan');
@@ -8850,7 +8852,7 @@ new MutationObserver(()=>{try{if(typeof setMapStyle==='function'&&typeof radarMa
 </script>
 <script id="renta-popup-visible">
 // Al abrir una ficha del mapa, la página se mueve lo justo para que no quede bajo la barra inferior
-window.addEventListener('load',()=>setTimeout(function enlaza(){if(typeof radarMap==='undefined')return;if(!radarMap||!radarMap.on)return setTimeout(enlaza,1000);radarMap.on('popupopen',e=>{const box=e.popup.getElement()?.querySelector('.radar-popup-card,.market-popup');if(box&&innerWidth<=620){const h=document.getElementById('radarMap').clientHeight;box.style.maxHeight=Math.max(200,h-140)+'px';box.style.overflowY='auto';e.popup.update();e.popup.options.autoPanPaddingTopLeft=L.point(12,62);e.popup.options.autoPanPaddingBottomRight=L.point(12,12);e.popup._adjustPan&&e.popup._adjustPan();}setTimeout(()=>{const el=e.popup.getElement();if(!el)return;const r=el.getBoundingClientRect(),bar=document.getElementById('tabbar')?.getBoundingClientRect().top||innerHeight;const over=r.bottom-(bar-8);if(over>0)window.scrollBy({top:Math.min(over,r.top-70),behavior:'smooth'});else if(r.top<60)window.scrollBy({top:r.top-70,behavior:'smooth'});},250);});},800));
+window.addEventListener('load',()=>setTimeout(function enlaza(){if(typeof radarMap==='undefined')return;if(!radarMap||!radarMap.on)return setTimeout(enlaza,1000);const chips=v=>{const c=document.getElementById('mapGroupChips');if(c)c.style.visibility=v;};radarMap.on('popupclose',()=>chips(''));radarMap.on('popupopen',e=>{chips('hidden');const box=e.popup.getElement()?.querySelector('.radar-popup-card,.market-popup');if(box&&innerWidth<=620){const h=document.getElementById('radarMap').clientHeight;box.style.maxHeight=Math.max(200,h-140)+'px';box.style.overflowY='auto';e.popup.update();e.popup.options.autoPanPaddingTopLeft=L.point(12,62);e.popup.options.autoPanPaddingBottomRight=L.point(12,12);e.popup._adjustPan&&e.popup._adjustPan();}setTimeout(()=>{const el=e.popup.getElement();if(!el)return;const r=el.getBoundingClientRect(),bar=document.getElementById('tabbar')?.getBoundingClientRect().top||innerHeight;const over=r.bottom-(bar-8);if(over>0)window.scrollBy({top:Math.min(over,r.top-70),behavior:'smooth'});else if(r.top<60)window.scrollBy({top:r.top-70,behavior:'smooth'});},250);});},800));
 </script>
 <script id="renta-map-place">
 // Buscar un lugar de Madrid y ver qué hay cerca (barrios conocidos al instante; calles y monumentos en el mapa abierto)
@@ -9637,7 +9639,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v107';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v109';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -10296,6 +10298,7 @@ header.top .header-tools:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):n
 .mapbtns[hidden]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){display:none!important}
 #pideResults .venue+.venue:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){margin-top:10px!important}
 #pideResults .pd-num:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){color:#fff!important}
+@media(max-width:620px){.radar-popup-photo:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){height:84px!important;min-height:0!important}}
 </style>
 </body>
 </html>

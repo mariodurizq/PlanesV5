@@ -13,6 +13,7 @@ window.rentaLimpio=function L(v,k){if(typeof v==='string'){if(/^(url|web|link|hr
 <meta property="og:type" content="website"><meta property="og:site_name" content="Me Renta Mazo"><meta property="og:title" content="Me Renta Mazo · Planes en Madrid"><meta property="og:description" content="Restaurantes, ocio y planes en Madrid que de verdad rentan: mapa, planes al momento y los sitios que rentan."><meta property="og:url" content="https://merentamazo.com/"><meta property="og:image" content="https://merentamazo.com/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Me Renta Mazo: restaurantes, ocio y planes en Madrid"><meta property="og:locale" content="es_ES"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://merentamazo.com/og-image.jpg">
 <meta name="description" content="Descubre restaurantes, ocio y planes en Madrid. Filtra, guarda favoritos, explora el mapa y organiza tu itinerario con Me Renta Mazo.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-itunes-app" content="app-id=6848859969">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#ffffff">
@@ -2365,7 +2366,7 @@ html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
 
   <footer class="foot">
     DATOS DE LA LISTA + OPENSTREETMAP<br>
-    Los horarios, precios y algunos puntos deben comprobarse antes de ir · Mapa © OpenStreetMap · © CARTO · <a href="mejores/" style="color:inherit">Los mejores sitios por zona</a> · <a href="legal.html" style="color:inherit">Aviso legal y privacidad</a>
+    Los horarios, precios y algunos puntos deben comprobarse antes de ir · Mapa © OpenStreetMap · © CARTO · <a href="mejores/" style="color:inherit">Los mejores sitios por zona</a> · <a href="legal.html" style="color:inherit">Aviso legal y privacidad</a><span class="solo-web"> · <a href="https://apps.apple.com/es/app/id6848859969" style="color:inherit" target="_blank" rel="noopener">App para iPhone</a></span>
     <div class="rnt-siguenos"><span>Síguenos en</span>
       <a href="https://www.instagram.com/merenta.mazo/" target="_blank" rel="noopener" aria-label="Instagram de Me Renta Mazo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg>Instagram</a>
       <a href="https://www.tiktok.com/@merenta.mazo" target="_blank" rel="noopener" aria-label="TikTok de Me Renta Mazo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.2a3.4 3.4 0 1 1-3.4-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M14 3c.4 2.8 2.2 4.5 5 4.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>TikTok</a>
@@ -9054,25 +9055,23 @@ window.addEventListener('load',()=>setTimeout(function enlaza(){if(typeof radarM
 #rentaInstall{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:3000;background:#1c1c1c;color:#f3f1ea;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px 40px 14px 14px;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14px;line-height:1.4}
 #rentaInstall b{display:block;font-size:15px;margin-bottom:4px}
 #rentaInstall .ri-x{position:absolute;top:6px;right:8px;background:none;border:0;color:inherit;font-size:22px;padding:4px 8px;cursor:pointer}
-#rentaInstall .ri-share{display:inline-block;border:1px solid currentColor;border-radius:5px;padding:0 5px;font-size:12px}
+#rentaInstall .ri-app{display:inline-block;margin-top:10px;padding:11px 18px;border-radius:99px;background:#c8102e;color:#fff;font-weight:800;text-decoration:none}
+html.es-app .solo-web{display:none!important}
 </style>
 <script id="renta-instalar">
-// iPhone: Safari no avisa de que la web se puede instalar, así que lo explicamos una vez.
+// iPhone: se avisa una vez de que hay app en el App Store.
 (function(){
   try{
     const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
-    const safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV/.test(ua);
-    if(!ios||standalone||window.RENTA_NATIVO||localStorage.getItem('renta-install-hint')) return;
+    if(!ios||standalone||window.RENTA_NATIVO||localStorage.getItem('renta-app-hint')) return;
     setTimeout(()=>{
       if(document.getElementById('rentaWelcome')) return;
       const d=document.createElement('div'); d.id='rentaInstall'; d.setAttribute('role','dialog');
-      d.innerHTML=safari
-        ? '<b>📲 Ten Me Renta Mazo como app</b>Pulsa <span class="ri-share">Compartir ⬆️</span> abajo y luego <b style="display:inline;font-size:14px">«Añadir a pantalla de inicio»</b>.<button class="ri-x" aria-label="Cerrar">×</button>'
-        : '<b>📲 Ten Me Renta Mazo como app</b>Abre esta página en <b style="display:inline;font-size:14px">Safari</b> y usa Compartir ⬆️ → «Añadir a pantalla de inicio».<button class="ri-x" aria-label="Cerrar">×</button>';
-      d.querySelector('.ri-x').onclick=()=>{d.remove();try{localStorage.setItem('renta-install-hint','1');}catch(e){}};
+      d.innerHTML='<b>📲 Ya hay app para iPhone</b>Gratis, sin registro y sin anuncios.<br><a class="ri-app" href="https://apps.apple.com/es/app/id6848859969">Descargar en el App Store</a><button class="ri-x" aria-label="Cerrar">×</button>';
+      d.querySelector('.ri-x').onclick=()=>{d.remove();try{localStorage.setItem('renta-app-hint','1');}catch(e){}};
       document.body.appendChild(d);
-      setTimeout(()=>{ if(d.isConnected){ d.remove(); try{localStorage.setItem('renta-install-hint','1');}catch(e){} } },20000);
+      setTimeout(()=>{ if(d.isConnected){ d.remove(); try{localStorage.setItem('renta-app-hint','1');}catch(e){} } },20000);
     },4000);
   }catch(e){}
 })();
@@ -9721,7 +9720,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v113';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v114';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

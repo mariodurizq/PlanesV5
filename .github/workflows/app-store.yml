@@ -6,7 +6,7 @@ on:
       accion:
         description: 'Qué hacer'
         type: choice
-        options: [estado, capturas, ficha, ficha-sin-capturas, enviar]
+        options: [estado, capturas, ficha, ficha-sin-capturas, enviar, veredicto]
         default: estado
       confirmo:
         description: 'Solo para «enviar»: escribe ENVIAR'

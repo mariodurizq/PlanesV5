@@ -125,4 +125,11 @@ def enviar():
     if not api('GET', f'/v1/reviewSubmissions/{r["id"]}/items')['data']:
         api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': rel('reviewSubmissions', r['id']), 'appStoreVersion': rel('appStoreVersions', v['id'])}}})
     cambia('reviewSubmissions', r['id'], {'submitted': True}); print('✔ enviada a revisión')
-if __name__ == '__main__': {'estado': estado, 'ficha': ficha, 'enviar': enviar}[sys.argv[1]]()
+def veredicto():
+    # Resultado de la revisión y si la app ya se ve en la tienda de España
+    a = app(); v = version(a); print('Versión:', v['attributes'].get('appStoreState'), v['attributes'].get('appVersionState'))
+    for r in api('GET', '/v1/reviewSubmissions', **{'filter[app]': a['id'], 'filter[platform]': 'IOS'})['data']:
+        print('Envío:', r['attributes']['state'], [x['attributes'] for x in api('GET', f'/v1/reviewSubmissions/{r["id"]}/items')['data']])
+    r = requests.get('https://itunes.apple.com/lookup', params={'id': a['id'], 'country': 'es'}, timeout=30).json()
+    print('Tienda:', [{k: x.get(k) for k in ('trackName', 'sellerName', 'version', 'formattedPrice', 'contentAdvisoryRating', 'trackViewUrl')} for x in r.get('results', [])] or 'aún no aparece')
+if __name__ == '__main__': {'estado': estado, 'ficha': ficha, 'enviar': enviar, 'veredicto': veredicto}[sys.argv[1]]()

@@ -2,16 +2,18 @@
 
 Muchas webs de restaurantes publican su horario en JSON-LD («openingHours» u
 «openingHoursSpecification») o en microdatos (itemprop="openingHours"). Este script lo lee
-y lo guarda en formato OSM en el campo «oh», con «ohFuente»: "web" y la fecha. No interpreta
-texto libre: si la web no da el horario de forma estructurada, el sitio se queda sin horario.
+y lo guarda en formato OSM en el campo «oh», con «ohFuente»: "web" y la fecha. Si no está
+estructurado, prueba con el texto de la página y de «contacto» o «reservas» (horarios_texto.py),
+solo en sitios sin horario y cuando no deja dudas. Con --ver enseña lo que haría sin guardar nada.
 
 No toca los horarios que vienen de OpenStreetMap (horarios.py), salvo que se le pase --todo.
 Sin Google, sin claves, sin coste.
 """
-import json, re, sys, html, datetime, pathlib, concurrent.futures, urllib.request, ssl
+import collections, json, re, sys, html, datetime, pathlib, concurrent.futures, urllib.request, ssl
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from ubicar import load_data  # noqa: E402
+import horarios_texto  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 UA = 'Mozilla/5.0 (compatible; MeRentaMazoBot/1.0; +https://merentamazo.com)'
@@ -215,9 +217,27 @@ def horario_de(pagina):
     return candidatos[0] if len(distintos) == 1 else None
 
 
+def de_la_web(d, texto):
+    p = bajar(d['web'])
+    oh = horario_de(p)
+    if oh or not texto:
+        return oh
+    vistos = horarios_texto.horarios(p)
+    for u in horarios_texto.enlaces(p, d['web']):
+        try:
+            q = bajar(u)
+        except Exception:
+            continue
+        oh = horario_de(q)
+        if oh:
+            return oh
+        vistos += [h for h in horarios_texto.horarios(q) if h not in vistos]
+    return construir(vistos[0]) if len(vistos) == 1 and vistos[0] else None
+
+
 def procesar(d):
     try:
-        return d, horario_de(bajar(d['web'])), None
+        return d, de_la_web(d, d.get('_texto')), None
     except Exception as ex:
         return d, None, str(ex)[:80]
 
@@ -228,6 +248,10 @@ def main():
     objetivo = [d for d in data if d.get('web') and not SALTAR.search(d['web']) and d.get('e') != 'Cerrado definitivamente'
                 and (todo or not d.get('oh') or d.get('ohFuente') in ('web', 'ficha'))]
     print(f'{len(objetivo)} webs por revisar')
+    dominio = lambda d: re.sub(r'^https?://(www\.)?|[/?#].*$', '', d.get('web') or '').lower()
+    veces = collections.Counter(dominio(d) for d in data if d.get('web'))
+    for d in objetivo:   # el texto libre, solo sin horario o si ya salió de la web, y nunca en webs de varios locales
+        d['_texto'] = (not d.get('oh') or d.get('ohFuente') == 'web') and veces[dominio(d)] == 1
     nuevos = cambiados = fallos = quitados = 0
     hoy = datetime.date.today().isoformat()
     with concurrent.futures.ThreadPoolExecutor(12) as ex:
@@ -248,11 +272,16 @@ def main():
             else:
                 d['ohFecha'] = hoy
                 continue
-            print(f'  {d["n"]}: {oh}')
+            print(f'  {d["n"]}: {oh}   ← {d.get("oh") or "sin horario"} · {d["web"][:80]}')
             d['oh'] = oh
             d['ohFuente'] = 'web'
             d['ohFecha'] = hoy
             d.pop('hours', None)
+    for d in objetivo:
+        d.pop('_texto', None)
+    if '--ver' in sys.argv:
+        print(f'{nuevos} nuevos · {cambiados} cambiados · {quitados} se quitarían · {fallos} sin respuesta (no se ha guardado nada)')
+        return
     lines[i] = 'const DATA = ' + json.dumps(data, ensure_ascii=False) + ';'
     (ROOT / 'index.html').write_text('\n'.join(lines), encoding='utf-8')
     total = sum(1 for d in data if d.get('oh'))

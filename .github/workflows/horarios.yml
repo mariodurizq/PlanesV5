@@ -2,6 +2,11 @@
 name: Horarios semanales
 on:
   workflow_dispatch:
+    inputs:
+      ver:
+        description: 'Solo enseñar lo que cambiaría, sin guardar'
+        type: boolean
+        default: false
   schedule:
     - cron: '13 4 * * 3'
 concurrency:
@@ -15,5 +20,9 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Solo ver
+        if: ${{ inputs.ver }}
+        run: python3 tools/horarios_web.py --ver
       - name: Ejecutar y guardar
+        if: ${{ !inputs.ver }}
         run: tools/guardar.sh "Horarios actualizados (OpenStreetMap y webs oficiales)" "python3 tools/horarios.py || true; python3 tools/horarios_web.py" index.html nuevos.json

@@ -2092,6 +2092,10 @@ html.es-app #radarMap,html.es-app .leaflet-container{touch-action:none}
     <div class="aiHint">Escríbelo como se lo dirías a un amigo: qué te apetece, dónde y cuándo. <button type="button" class="linklike" data-renta-welcome>¿Cómo funciona?</button></div>
     <textarea id="pideText" aria-label="Escribe qué te apetece" rows="3" placeholder='Ej: "cena y copas en Malasaña" o "comer en Chamberí, pasear y tomar algo en Lavapiés"'></textarea>
     <div class="pideEx" id="pideExamples">
+      <div class="chip" data-hasta="2027-01-06" data-q="ver las luces de Navidad y luego cenar">✨ Luces de Navidad</div>
+      <div class="chip" data-hasta="2026-12-24" data-q="cena de Nochebuena en Madrid">🎄 Nochebuena</div>
+      <div class="chip" data-hasta="2026-12-31" data-q="cena de Nochevieja en Madrid">🥂 Nochevieja</div>
+      <div class="chip" data-hasta="2027-01-05" data-q="qué hacer en Navidad con niños">🎅 Navidad con niños</div>
       <div class="chip" data-q="plan de sábado noche: cena italiana a las 21:30, luego copas y después discoteca en el centro">🌙 Sábado noche</div>
       <div class="chip" data-q="comer en Chamberí, pasear y tomar algo en Lavapiés">🚶 Comida, paseo y cañas</div>
       <div class="chip" data-q="conciertos este finde">🎟️ Conciertos este finde</div>
@@ -4056,6 +4060,7 @@ function rentaSueleAbrir(d, minutes){
 }
 function planOpenAt(d, minutes){
   const raw=d.oh;
+  if(planOpenAt.festivo&&/\bPH\s*(?:off|closed)/i.test(raw||''))return false;   // su horario dice que cierra en festivos
   const per=raw&&window.RentaFreeSearch?(d.hours||RentaFreeSearch.parseOsmHours(raw)):null;
   if(!per||!per.length)return rentaSueleAbrir(d, minutes);
   const now=new Date();let day=(planOpenAt.dow!=null?planOpenAt.dow:now.getDay()),t=minutes;if(t>=1440){t-=1440;day=(day+1)%7;}
@@ -4064,7 +4069,26 @@ function planOpenAt(d, minutes){
   return false;
 }
 // Día de la semana del plan: «hoy», «mañana», «el sábado»… (null = hoy)
-function planDowFrom(label){const l=String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const t=new Date().getDay();
+// Fiestas con horario especial (mes-día). «txt» es el aviso que ve la persona.
+const RENTA_FIESTAS={
+  '12-24':{n:'Nochebuena',txt:'🎄 Es Nochebuena: muchos sitios cierran por la noche y otros solo dan menú con reserva. Llama antes de ir.'},
+  '12-25':{n:'Navidad',txt:'🎄 Es el día de Navidad: muchos sitios cierran y el horario habitual no vale. Llama antes de ir.'},
+  '12-31':{n:'Nochevieja',txt:'🥂 Es Nochevieja: muchos sitios cierran pronto o solo dan menú especial con reserva. Llama antes de ir.'},
+  '01-01':{n:'Año Nuevo',txt:'🎉 Es Año Nuevo: muchos sitios cierran y el horario habitual no vale. Llama antes de ir.'},
+  '01-05':{n:'noche de Reyes',txt:'👑 Es la noche de Reyes: hay cabalgata, calles cortadas y sitios que cierran antes. Confirma el horario.'},
+  '01-06':{n:'Reyes',txt:'👑 Es el día de Reyes: es festivo y el horario puede cambiar. Llama antes de ir.'}};
+const RENTA_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function rentaFecha(dia,mes){ // próxima vez que cae ese día (mes 0-11)
+  const h=new Date();h.setHours(12,0,0,0);let f=new Date(h.getFullYear(),mes,dia,12);if(f.getMonth()!==mes)return null;
+  if(f<h)f=new Date(h.getFullYear()+1,mes,dia,12);return f;}
+function rentaIso(f){return f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0')+'-'+String(f.getDate()).padStart(2,'0');}
+function rentaFiestaDe(f){return f?RENTA_FIESTAS[rentaIso(f).slice(5)]||null:null;}
+function rentaFechaTexto(f){const x=rentaFiestaDe(f),t=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][f.getDay()]+' '+f.getDate()+' de '+RENTA_MESES[f.getMonth()];return x?x.n+' ('+t+')':t;}
+// Fecha de verdad a partir de la etiqueta del plan: «mañana», «sábado», «Nochevieja (jueves 31 de diciembre)»…
+function planFechaFrom(label){const m=String(label||'').match(/(\d{1,2}) de ([a-z]+)/);if(m&&RENTA_MESES.includes(m[2]))return rentaFecha(+m[1],RENTA_MESES.indexOf(m[2]));
+  const d=planDowFrom(label);if(d==null)return null;const f=new Date();f.setHours(12,0,0,0);f.setDate(f.getDate()+(d-f.getDay()+7)%7);return f;}
+function planDowFrom(label){const cf=/(\d{1,2}) de ([a-z]+)/.exec(label||'');if(cf&&RENTA_MESES.includes(cf[2])){const f=rentaFecha(+cf[1],RENTA_MESES.indexOf(cf[2]));if(f)return f.getDay();}
+  const l=String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const t=new Date().getDay();
   const m={hoy:t,manana:(t+1)%7,'pasado manana':(t+2)%7,domingo:0,lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6};return l in m?m[l]:null;}
 // Elige entre candidatos: abiertos a esa hora, cerca del anterior (≤1 km, si no ≤1,8, si no ≤3) y bien valorados
 // Discotecas: las reseñas suelen ser malas por la puerta, los precios o las colas, así que la nota no se usa para ordenarlas
@@ -5128,6 +5152,21 @@ function pdParse(raw){
   // «que no sea muy caro» es un tope de precio medio, no algo que excluir
   let noCaro = false;
   text = text.replace(/\b(?:que )?(?:no|ni) (?:sea |este |es |resulte )?(?:muy |demasiado |excesivamente |tan )?car[oa]s?\b|\bsin (?:pasarse|que se dispare)\b/g, m=>{ noCaro = true; return ' '.repeat(m.length); });
+  // Fechas concretas y Navidad: «el 25 de diciembre», «Nochevieja», «luces de Navidad»… (se borran del texto conservando posiciones)
+  let fechaPedida = null, luces = false, navidad = false, fraseNavidad = '';
+  { const blanco = m=>' '.repeat(m.length), pon = f=>(m=>{ if(!fechaPedida) fechaPedida = f; return blanco(m); });
+    text = text.replace(/\b(?:ver |mirar |pasear (?:por|viendo) |ruta (?:de|por) )?(?:las )?(?:luces|iluminacion|alumbrado)(?: de(?: la)?)? navid\w*\b/g, m=>{ luces = true; return ' paseo'.padEnd(m.length).slice(0, Math.max(6,m.length)); });
+    text = text.replace(/\b(?:para |en |de |por )?(?:la )?(?:cena de )?noche ?buena\b/g, m=>{ fraseNavidad='cena'; return pon(rentaFecha(24,11))(m); });
+    text = text.replace(/\b(?:para |en |de |por )?(?:la )?(?:cena de )?(?:noche ?vieja|fin de ano)\b/g, m=>{ fraseNavidad='cena'; return pon(rentaFecha(31,11))(m); });
+    text = text.replace(/\b(?:para |en |de )?(?:el )?(?:dia de )?ano nuevo\b/g, pon(rentaFecha(1,0)));
+    text = text.replace(/\b(?:para |en |de )?(?:la )?(?:noche|cabalgata) de (?:los )?reyes\b/g, m=>{ const c=/cabalgata/.test(m); if(!fechaPedida) fechaPedida = rentaFecha(5,0); return c ? ' cabalgata'.padEnd(m.length) : blanco(m); });
+    text = text.replace(/\b(?:para |en |de )?(?:el )?dia de (?:los )?reyes\b/g, pon(rentaFecha(6,0)));
+    text = text.replace(/\b(?:para |en )?(?:el )?dia de navidad\b/g, pon(rentaFecha(25,11)));
+    text = text.replace(/\b(comida|comer|almuerzo|almorzar|abiert[oa]s?)( (?:de|en|por) navidad)\b/g, (m,a,b)=>{ if(!fechaPedida) fechaPedida = rentaFecha(25,11); return a+blanco(b); });
+    text = text.replace(new RegExp('\\b(?:para )?(?:el )?(?:dia )?(\\d{1,2}) de ('+RENTA_MESES.join('|')+')\\b','g'), (m,d,mes)=>{ const f=rentaFecha(+d,RENTA_MESES.indexOf(mes)); return f ? pon(f)(m) : m; });
+    if(new Date().getMonth()===11) text = text.replace(/\b(?:para )?el (?:dia )?(24|25|31)\b(?!\s*(?:de|h\b|horas?|euros?|€|por ciento|[:.]\d))/g, (m,d)=>pon(rentaFecha(+d,11))(m));
+    navidad = /\b(navidad\w*|naviden[oa]s?|belen(?:es)?|villancicos?|cabalgata)\b/.test(text);
+  }
   // Lo que NO quiere: «nada de sushi», «que no sea italiano», «sin copas», «no me apetece pizza ni hamburguesa»
   text = text.replace(/\b(tomar|tomando|con|al|a el) (?:el )?sol\b(?! de| y gran via)/g, m=>' '.repeat(m.length));   // «terraza al sol» no es la Puerta del Sol
   const excl = [];
@@ -5144,6 +5183,8 @@ function pdParse(raw){
   let zonaInfantil = false;
   text = text.replace(/\b(?:parque|zona|area|espacio) (?:infantil|de juegos|para ninos|de bolas)\b/g, m=>{ zonaInfantil = true; return ' '.repeat(m.length); });
   const p = {raw, text, wants:[], qty:null, time:null, zones:[], zoneLabels:[], city:null, price:null, near:false, newOnes:false, meal:null, dayLabel:'', modeHint:null, subs:[], notes:[], excl};
+  p.luces = luces; p.navidad = navidad;
+  if(luces) p.notes.push('✨ Las luces de Navidad se encienden cada día a las 18:00, hasta el 6 de enero.');
 
   // cantidad
   let m = text.match(/\b(\d{1,2})\s*(opcion|opciones|sitios|sitio|alternativa|alternativas|ideas|sugerencia|sugerencias|lugares|restaurantes|bares|locales|rooftops?|planes)/);
@@ -5176,6 +5217,17 @@ function pdParse(raw){
   const days = [['sabado','sábado'],['domingo','domingo'],['viernes','viernes'],['jueves','jueves'],['miercoles','miércoles'],['martes','martes'],['lunes','lunes'],['hoy','hoy'],['pasado manana','pasado mañana'],['manana','mañana']];
   const textDia = text.replace(/\b(por la|de la|esta|toda la|a media|la) manana\b/g, ' ');   // «por la mañana» es la franja, no el día
   for(const [k,l] of days){ if(new RegExp('\\b'+k+'\\b').test(textDia)){ p.dayLabel=l; break; } }
+  if(fechaPedida) p.dayLabel = rentaFechaTexto(fechaPedida);
+  p.fecha = fechaPedida || planFechaFrom(p.dayLabel) || new Date();
+  p.conFecha = !!fechaPedida;
+  { const fi = rentaFiestaDe(p.fecha), finde = !p.dayLabel && /\b(finde|fin de semana)\b/.test(text);
+    if(fi && !finde){
+      p.fiesta = fi.n; p.notes.push(fi.txt);
+      if(!p.conFecha && p.dayLabel) p.dayLabel = rentaFechaTexto(p.fecha);
+      // «algo abierto el 25», «plan para Nochevieja»: si no dice qué, se entiende cenar (24 y 31) o comer
+      if(p.conFecha && !luces && !navidad && !pdTieneCat(text) && !/\b(ninos?|ninas?|hijos?|peques|crios|cen\w*|com[ei]\w*|almorz\w*|almuerzo|copas?|que (?:hay|hacer|se puede)|eventos?|agenda|planes|pasear|paseo|salir|fiesta)\b/.test(text)){ text += fraseNavidad || /noche/.test(text) || /^Noche/.test(fi.n) ? ' cena' : ' comer'; p.text = text; }
+      if(p.conFecha) p.formal = true;   // no es noche de hamburguesa rápida, salvo que la pidan
+    } }
   p.morning = /\b(por la|de la|esta|toda la|a media) manana\b/.test(text);
 
   // meal («comida mediterránea», «comida india»… es cocina, no la hora de comer)
@@ -6366,6 +6418,17 @@ async function pdBuildPlan(p){
     if(w.id==='paseo'){
       let from = prev && planHasCoords(prev) ? {lat:prev.lat, lon:prev.lon} : (w._place || p.place || {lat:40.4169, lon:-3.7035});
       const to = nextW && nextW._place ? nextW._place : null;
+      if(p.luces && !w._place && !p.place){
+        // Luces de Navidad: el recorrido clásico del centro, de Sol a la Puerta de Alcalá
+        const ruta = ['Puerta del Sol','Plaza Mayor','Gran Vía','Edificio Metrópolis','Cibeles','Puerta de Alcalá'].map(n=>PD_PASEOS.find(x=>x.n===n));
+        let km=0; for(let k=1;k<ruta.length;k++) km+=haversine(ruta[k-1].lat,ruta[k-1].lon,ruta[k].lat,ruta[k].lon); km*=1.2;
+        const ll=x=>x.lat.toFixed(5)+','+x.lon.toFixed(5), fin=ruta[ruta.length-1], min=Math.round(km/4*60);
+        const st = {_paseo:true, n:'Paseo de las luces: Sol → Plaza Mayor → Gran Vía → Cibeles → Puerta de Alcalá', cm:'Paseo', cd:'Paseo', route:ruta, km, walkMin:min, toName:'', fromName:'Puerta del Sol', transit:null, transitUrl:'',
+          routeUrl:'https://www.google.com/maps/dir/?api=1&travelmode=walking&origin='+ll(ruta[0])+'&destination='+ll(fin)+'&waypoints='+encodeURIComponent(ruta.slice(1,-1).map(ll).join('|')),
+          startLat:ruta[0].lat, startLon:ruta[0].lon, lat:fin.lat, lon:fin.lon, locationVerified:true};
+        st._start = planR15(Math.max(t, 18*60)); st._end = st._start + min + 30;
+        out.stops.push(st); prev = st; t = st._end; continue;
+      }
       await pdLoadPaseos();
       // si dijiste dónde pasear, el paseo pasa por ahí
       let forced = null;
@@ -6593,7 +6656,8 @@ const PD_EV_CATS = [
   ['Deporte', /\b(carrera popular|deporte|deportivo)\b/]
 ];
 const PD_EV_INTENT = /\b(eventos?|que hay|que hacer|que se puede hacer|agenda|actividad(es)?|planes? (gratis|culturales?)|algo cultural|cultural(es)?|conciertos?|teatro|exposicion(es)?|expos?|festival(es)?|espectaculos?|monologos?|musica en directo|talleres?|mercadillos?|cine|circo|ballet|danza|zarzuela|titeres|belenes)\b/;
-function pdEvRange(text){
+function pdEvRange(text, p){
+  if(p && p.conFecha){ const x=rentaIso(p.fecha); return [x,x,p.dayLabel]; }
   const t = new Date(); t.setHours(12,0,0,0);
   const iso = d=>d.toISOString().slice(0,10), add=(n)=>{const d=new Date(t); d.setDate(t.getDate()+n); return d;};
   if(/\bpasado manana\b/.test(text)) return [iso(add(2)),iso(add(2)),'pasado mañana'];
@@ -6603,6 +6667,7 @@ function pdEvRange(text){
   const DIAS=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
   for(let i=0;i<7;i++) if(new RegExp('\\b'+DIAS[i]+'\\b').test(text)){ const n=(i-t.getDay()+7)%7; return [iso(add(n)),iso(add(n)),DIAS[i].replace('miercoles','miércoles').replace('sabado','sábado')]; }
   if(/\b(esta semana|proximos dias)\b/.test(text)) return [iso(t),iso(add(6)),'esta semana'];
+  if(p && p.navidad && rentaFecha(6,0)-t<40*864e5) return [iso(t),rentaIso(rentaFecha(6,0)),'hasta Reyes'];
   return [iso(t),iso(add(3)),'los próximos días'];
 }
 async function pdEventsFor(p){
@@ -6614,14 +6679,15 @@ async function pdEventsFor(p){
   // «merienda y cine», «cine en versión original»: una sala de cine, no el ciclo municipal
   if(/\bcines?\b/.test(tx) && !/\b(ciclo|gratis|gratuito|agenda|eventos?|de verano|forum|filmoteca|proyeccion|hoy|manana|finde|semana|que hay|que hacer)\b/.test(tx) && !/\b(conciertos?|teatro|exposicion|museo)\b/.test(tx)) return null;
   const intent = (otherWants ? new RegExp(strong).test(tx) : PD_EV_INTENT.test(tx)) && !/\b(sitio|restaurante|bar|local) (de|con) (cine|teatro)\b/.test(tx);
+  const deNavidad = p.navidad && !otherWants;
   const evWords = PD_EV_CATS.filter(([,re])=>re.test(text)).map(([c])=>c);
   const dated = /\b(hoy|manana|finde|fin de semana|sabado|domingo|viernes|esta semana|esta tarde|esta noche)\b/.test(text);
   // «ir al zoo con niños»: quieren el zoo, no un taller infantil
   const sitioConcreto = p.subs.some(x=>x.on==='ocio' && x.dish && !x.implicito);
-  if(!(intent || (evWords.includes('Infantil') && !otherWants && !sitioConcreto) || (evWords.some(c=>c!=='Infantil') && dated))) return null;
+  if(!(intent || deNavidad || (evWords.includes('Infantil') && !otherWants && !sitioConcreto) || (evWords.some(c=>c!=='Infantil') && dated))) return null;
   const evRes = PD_EV_CATS.filter(([c])=>evWords.includes(c)).map(([,re])=>re);
   const all = await pdLoadEventos(); if(!all.length) return null;
-  const [a,b,label] = pdEvRange(text);
+  const [a,b,label] = pdEvRange(text, p);
   const free = /\bgratis|gratuito|sin pagar\b/.test(text);
   let center = p.place ? {lat:p.place.lat, lon:p.place.lon, r:Math.max(1.5,p.place.r*1.6)} : (p.near && typeof userCoords!=='undefined' && userCoords ? {lat:userCoords.lat, lon:userCoords.lon, r:2.5} : null);
   if(!center && p.zones.length){
@@ -6633,7 +6699,7 @@ async function pdEventsFor(p){
   let list = all.filter(e=>e.start<=b && e.end>=a && (!evWords.length || evWords.includes(e.cat) || titleHit(e)) && (!free || e.free));
   if(center) list = list.filter(e=>e.lat && haversine(center.lat,center.lon,Number(e.lat),Number(e.lon))<=center.r);
   // «monólogos», «mercadillo», «jazz»: si hay eventos que lo dicen, solo esos; si no, se avisa
-  const PAL = [['monólogos',/monolog|stand ?up|\bcomedia\b|humor/],['mercadillos',/mercadill|mercado|feria/],['jazz',/jazz/],['flamenco',/flamenc/],['títeres',/titere|marioneta/],['danza',/danza|ballet/],['ópera o zarzuela',/opera|zarzuela/],['circo',/circo/],['magia',/magia|mago/],['belenes',/belen/],['gospel',/gospel/]].find(([,re])=>re.test(text));
+  const PAL = [['monólogos',/monolog|stand ?up|\bcomedia\b|humor/],['mercadillos',/mercadill|mercado|feria/],['jazz',/jazz/],['flamenco',/flamenc/],['títeres',/titere|marioneta/],['danza',/danza|ballet/],['ópera o zarzuela',/opera|zarzuela/],['circo',/circo/],['magia',/magia|mago/],['belenes',/belen/],['gospel',/gospel/],['cabalgatas',/cabalgata/],['planes de Navidad',/navid|belen|villancic|reyes/]].find(([,re])=>re.test(text));
   let sinPalabra = '';
   if(PAL){ const con = list.filter(e=>PAL[1].test(pdNorm(e.n))); if(con.length) list = con; else { sinPalabra = PAL[0]; if(p.wants.some(w=>w.id==='ocio')) return null; if(PAL[0]==='mercadillos') list = list.filter(e=>/navid|feria|artesan/.test(pdNorm(e.n))); } }
   else if(evWords.length===1 && evWords[0]==='Teatro y danza'){ const con = list.filter(e=>e.cat==='Teatro y danza'); if(con.length>=2) list = con; }
@@ -6667,7 +6733,7 @@ async function pdRun(shuffle){
   const resEl = document.getElementById('pideResults'), uEl = document.getElementById('pideUnderstood');
   if(!raw){ resEl.innerHTML = `<div class="pideNote">Escribe qué te apetece 🙂 ${pdEsc(PD_EXAMPLES_FAIL)}</div>`; uEl.innerHTML=''; return; }
   const p = pdParse(raw);
-  pdLast = p;
+  pdLast = p; planOpenAt.festivo = !!p.fiesta && /^(Navidad|Año Nuevo|Reyes)$/.test(p.fiesta);
   // Con niños y ya de noche, sin día ni hora: el plan es para mañana
   if(p.kids && p.time==null && new Date().getHours()>=19 && !/\b(hoy|ahora|esta noche|esta tarde|manana|finde|fin de semana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(p.text||'')){
     p.text = (p.text||'')+' manana'; p.dayLabel = p.dayLabel || 'mañana';
@@ -6679,7 +6745,7 @@ async function pdRun(shuffle){
   if(ev && ev.onlyEvents){
     uEl.innerHTML = `<div class="understood"><span class="chip on">🎟️ Eventos</span><span class="chip on">📅 ${pdEsc(ev.label)}</span>${p.place?`<span class="chip on">📍 ${pdEsc(p.place.n)}</span>`:''}</div>`;
     const withTime = ev.top.find(e=>e.time && e.lat);
-    resEl.innerHTML = ev.html + (withTime ? `<div class="actionsRow"><button class="ghostBtn" id="pdEvPlan">🍽️ Cenar o tomar algo cerca de «${pdEsc(withTime.n.slice(0,40))}»</button></div>` : '');
+    resEl.innerHTML = (p.fiesta ? `<div class="pideNote">ℹ️ Es ${pdEsc(p.dayLabel||p.fiesta)}: algunos centros y exposiciones cierran ese día aunque sigan en la agenda. Confírmalo en la web del evento.</div>` : '') + ev.html + (withTime ? `<div class="actionsRow"><button class="ghostBtn" id="pdEvPlan">🍽️ Cenar o tomar algo cerca de «${pdEsc(withTime.n.slice(0,40))}»</button></div>` : '');
     const bp = document.getElementById('pdEvPlan');
     if(bp) bp.onclick = ()=>{ document.getElementById('pideText').value = raw.replace(/[.!?]*$/,'') + ' y luego cenar'; pdRun(false); };
     return;
@@ -6850,6 +6916,7 @@ async function pdRun(shuffle){
 }
 document.getElementById('pideBtn').onclick = ()=>pdRun(false);
 document.getElementById('pideText').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){ e.preventDefault(); pdRun(false);} });
+document.querySelectorAll('#pideExamples [data-hasta]').forEach(c=>{ if(rentaIso(new Date())>c.dataset.hasta) c.remove(); });   // ideas de temporada: se quitan solas
 document.querySelectorAll('#pideExamples .chip').forEach(c=>{
   c.onclick = ()=>{ document.getElementById('pideText').value = c.dataset.q; pdRun(false); };
 });
@@ -9127,8 +9194,7 @@ html.es-app .install-hint,html.es-app #rentaInstall,html.es-app body header.top 
   document.addEventListener('click', async e=>{
     const b = e.target.closest('[data-plan-aviso]'); if(!b) return;
     const st = (window.pdRun && pdRun._items) || []; if(!st.length) return;
-    const dia = (typeof planDowFrom==='function') ? planDowFrom(pdRun._planDay) : null;
-    const f = new Date(); if(dia!=null){ let d=(dia - f.getDay() + 7) % 7; f.setDate(f.getDate()+d); }
+    const f = (typeof planFechaFrom==='function' && planFechaFrom(pdRun._planDay)) || new Date();
     const ini = st[0]._start; f.setHours(Math.floor(ini/60), ini%60, 0, 0); f.setMinutes(f.getMinutes()-60);
     if(f <= new Date()){ aviso('El plan empieza en menos de una hora: ¡a por ello!'); return; }
     if(!(await permiso())){ aviso('Activa las notificaciones de Me Renta Mazo en Ajustes para recibir el aviso.'); return; }
@@ -9652,7 +9718,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v112';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v113';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

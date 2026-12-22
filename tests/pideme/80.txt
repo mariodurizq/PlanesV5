@@ -78,3 +78,4 @@ resturante italiano en salamanca || w=ita; pl=Salamanca; m=L; must=ital|pizz
 quiero comer rico en malasaña || w=food; pl=Malasaña; m=L
 recomiéndame algo para cenar hoy que sea diferente || w=food; m=L
 un sitio donde no haya mucho ruido para cenar en Chamartín || w=food; pl=Chamartín; m=L
+Desayunar por moratalaz, ir en metro a gran via y comer por alli, y cenar por mocloa || w=cafe,food,food; m=P

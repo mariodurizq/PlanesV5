@@ -5100,17 +5100,23 @@ function pdZonaSuelta(raw){
   const t = pdNorm(raw);
   let m = t.match(/^\s*([a-z' ]{3,28}?)\s*:\s*\S/);
   if(m && pdFindPlace('en '+m[1])) return raw.slice(raw.indexOf(':')+1).trim()+' en '+raw.slice(0,raw.indexOf(':')).trim();
-  if(pdFindPlace(t) || pdZoneTokens().some(([n])=>new RegExp('(^|[^a-z])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)').test(t))) return raw;
-  const pal = [...t.matchAll(/[a-z]+/g)];
+  // Erratas: se corrigen todas las zonas mal escritas, aunque ya haya otras bien puestas («…y cenar por mocloa»)
+  const hayZona = !!pdFindPlace(t) || pdZoneTokens().some(([n])=>new RegExp('(^|[^a-z])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)').test(t));
+  const pal = [...t.matchAll(/[a-z]+/g)], tras = /^(en|por|x|cerca|de|zona|barrio)$/, puestas = pdFindAllPlaces(t).map(h=>[h.i, h.i+h.len]);
+  const cambios = [];
+  for(let i=1;i<pal.length;i++){ const w=pal[i][0], ini=pal[i].index, ant=pal[i-1][0], antes=(pal[i-2]||[''])[0];
+    const trasPrep = tras.test(ant) || (/^(la|el|los|las)$/.test(ant) && tras.test(antes));
+    if(w.length<5 || !(trasPrep || (!hayZona && i===pal.length-1)) || puestas.some(([x,y])=>ini<y && ini+w.length>x)) continue;
+    if(PD_CATS.some(c=>c.kw.some(k=>k.trim().length>3 && w.startsWith(k.trim().slice(0,5))))) continue;
+    if(/^(manana|tarde|noche|medio|mediodia|centro|debajo|encima|favor|persona|personas|cabeza|metro|coche|fiesta|semana|finde|sabado|domingo|viernes|jueves|martes|lunes|miercoles|verano|invierno|parque|barrio|calle|plaza|menos|cuatro|cinco|siete|quince|veinte|treinta|algun|alguna|algunos|ambiente|terraza|pareja|amigos|familia|grupo|plan|planes|museo|museos|cerca|alli|aqui|mismo|madrid)$/.test(w)) continue;
+    const fw = pdFon(w); let hit=null;
+    PD_PLACES.forEach(pl=>{ if(hit || pl.muni) return; pl.a.forEach(a=>{ const n=pdNorm(a); if(hit || n.includes(' ') || n.length<5) return; const fa=pdFon(n); if(fa===fw || (trasPrep && w.length>=6 && w[0]===n[0] && (pdDist1(fa,fw) || pdDist1(n,w)))) hit=n; }); });
+    if(hit && hit!==w) cambios.push([ini, w.length, hit]);
+  }
+  if(cambios.length){ cambios.reverse().forEach(([i,l,h])=>{ raw = raw.slice(0,i)+h+raw.slice(i+l); }); return raw; }
+  if(hayZona) return raw;
   for(let i=0;i<pal.length;i++){ const w=pal[i][0], sig=(pal[i+1]||[''])[0], ant=(pal[i-1]||[''])[0];
     if(i>0 && PD_SUELTAS.test(w) && !/^(el|al|la|del|un|una)$/.test(ant) && (!sig || /^(hoy|manana|esta|este|el|a|barat[oa]|para|con|y|sobre)$/.test(sig))) return raw.slice(0,pal[i].index)+'en '+raw.slice(pal[i].index); }
-  const tras = /^(en|por|x|cerca|de|zona|barrio)$/;
-  for(let i=1;i<pal.length;i++){ const w=pal[i][0]; if(w.length<5 || !(tras.test(pal[i-1][0]) || i===pal.length-1)) continue;
-    if(PD_CATS.some(c=>c.kw.some(k=>k.trim().length>3 && w.startsWith(k.trim().slice(0,5))))) continue;
-    const fw = pdFon(w); let hit=null;
-    PD_PLACES.forEach(pl=>{ if(hit || pl.muni) return; pl.a.forEach(a=>{ const n=pdNorm(a); if(hit || n.includes(' ') || n.length<5) return; const fa=pdFon(n); if(fa===fw || (tras.test(pal[i-1][0]) && w.length>=6 && w[0]===n[0] && pdDist1(fa,fw))) hit=n; }); });
-    if(hit) return raw.slice(0,pal[i].index)+hit+raw.slice(pal[i].index+w.length);
-  }
   return raw;
 }
 function pdParse(raw){
@@ -9646,7 +9652,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v111';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v112';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -10307,12 +10313,13 @@ header.top .header-tools:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):n
 #pideResults .pd-num:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){color:#fff!important}
 @media(max-width:620px){.radar-popup-photo:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){height:84px!important;min-height:0!important}}
 /* En la app, la franja de la hora y la batería lleva fondo: el contenido no se cruza con ella */
-html.es-app body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:900;pointer-events:none}
+#rentaFranja{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:900;pointer-events:none}
 /* «Cómo llegar» entero también en móviles estrechos */
 #pideResults .mapbtns.pd-main:has(>:nth-child(3)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){grid-template-columns:minmax(0,1.3fr) minmax(0,1.05fr) minmax(0,.8fr)!important;grid-auto-columns:auto!important;gap:7px!important}
 #pideResults .mapbtns.pd-main>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){font-size:13px!important;letter-spacing:-.01em;white-space:nowrap}
 #pideResults .plan-walk a:not(#_a):not(#_b):not(#_c){color:var(--ink)!important;font-weight:600}
 @media(max-width:370px){#pideResults .mapbtns.pd-main>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i):not(#_j){font-size:12px!important}}
 </style>
+<div id="rentaFranja" aria-hidden="true"></div>
 </body>
 </html>

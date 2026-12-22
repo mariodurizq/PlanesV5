@@ -11,6 +11,9 @@ def api(m, ruta, cuerpo=None, ok=True, **params):
     r = requests.request(m, API + ruta, params=params or None, json=cuerpo, headers={'Authorization': 'Bearer ' + token()}, timeout=60)
     if r.status_code >= 400:
         err = [(e.get('code'), e.get('detail')) for e in r.json().get('errors', [])] if r.text else r.status_code
+        for e in (r.json().get('errors', []) if r.text else []):   # el motivo concreto viene en «associatedErrors»
+            for ruta2, l in ((e.get('meta') or {}).get('associatedErrors') or {}).items():
+                for x in l: print('  ⚠', re.sub(r'/[0-9a-f-]{8,}|/\d{6,}', '/…', ruta2), x.get('code'), x.get('detail'))
         if ok: sys.exit(f'✘ {m} {ruta.split("?")[0]} → {r.status_code} {err}')
         print('  ⚠', m, re.sub(r'/[0-9a-f-]{20,}', '/…', ruta), r.status_code, err); return None
     return r.json() if r.text else {}

@@ -44,7 +44,7 @@ def estado():
         d = uno(api('GET', f'/v1/appStoreVersions/{v["id"]}/appStoreReviewDetail', ok=False))
         print('  Contacto de revisión:', d and {k: bool(x) for k, x in d['attributes'].items()})
         print('  Compilación elegida:', bool(uno(api('GET', f'/v1/appStoreVersions/{v["id"]}/build', ok=False))))
-    print('Precio:', bool(uno(api('GET', f'/v1/apps/{a["id"]}/appPriceSchedule', ok=False))), '· Disponibilidad:', bool(uno(api('GET', f'/v1/apps/{a["id"]}/appAvailabilityV2', ok=False))))
+    print('Precio:', con_precio(a), '· Disponibilidad:', bool(uno(api('GET', f'/v1/apps/{a["id"]}/appAvailabilityV2', ok=False))))
     for r in (api('GET', '/v1/reviewSubmissions', ok=False, **{'filter[app]': a['id']}) or {}).get('data', []): print('Envío:', r['attributes'])
 def textos():
     t = open('app/APP_STORE.md', encoding='utf8').read(); f = lambda h: re.search(r'## ' + re.escape(h) + r'.*?```\n(.*?)\n```', t, re.S).group(1).strip()
@@ -100,12 +100,25 @@ def compilacion(a, v):
     if not b: print(f'✘ la compilación {MIN} aún se está procesando en Apple')
     if b: api('PATCH', f'/v1/appStoreVersions/{v["id"]}/relationships/build', {'data': {'type': 'builds', 'id': b[0]['id']}}); print('✔ compilación elegida:', b[0]['attributes']['version'])
     return bool(b)
+def con_precio(a):
+    r = api('GET', f'/v1/apps/{a["id"]}/appPriceSchedule', ok=False); r = uno(r)
+    if not r: return None
+    m = api('GET', f'/v1/appPriceSchedules/{r["id"]}/manualPrices', ok=False, include='appPricePoint') or {}
+    return [x['attributes'].get('customerPrice') for x in m.get('included', [])] if m.get('data') else None
+def precio(a):
+    if con_precio(a): print('✔ precio ya puesto:', con_precio(a)); return
+    pt = [x for x in api('GET', f'/v1/apps/{a["id"]}/appPricePoints', limit=200, **{'filter[territory]': 'ESP'})['data'] if float(x['attributes']['customerPrice']) == 0]
+    if not pt: sys.exit('✘ no encuentro el precio gratis')
+    api('POST', '/v1/appPriceSchedules', {'data': {'type': 'appPriceSchedules', 'relationships': {'app': rel('apps', a['id']), 'baseTerritory': rel('territories', 'ESP'), 'manualPrices': {'data': [{'type': 'appPrices', 'id': '${gratis}'}]}}},
+        'included': [{'type': 'appPrices', 'id': '${gratis}', 'attributes': {'startDate': None}, 'relationships': {'appPricePoint': rel('appPricePoints', pt[0]['id'])}}]})
+    print('✔ precio:', con_precio(a))
 def enviar():
     # Envío a revisión: solo a mano y con la confirmación escrita en CONFIRMO. Apple lo rechaza si falta algo de la ficha.
     if os.environ.get('CONFIRMO') != 'ENVIAR': sys.exit('✘ Falta escribir ENVIAR en «confirmo». No se ha enviado nada.')
     a = app(); v = version(a)
     # Usa mapas (OpenStreetMap, CARTO), agenda del Ayuntamiento y fotos con licencia libre; las de los locales no salen en la app
     cambia('apps', a['id'], {'contentRightsDeclaration': 'USES_THIRD_PARTY_CONTENT'}); print('✔ derechos de contenido')
+    precio(a)
     if not compilacion(a, v): sys.exit('✘ No se ha enviado nada.')
     r = [x for x in api('GET', '/v1/reviewSubmissions', **{'filter[app]': a['id'], 'filter[platform]': 'IOS'})['data'] if x['attributes']['state'] == 'READY_FOR_REVIEW']
     r = r[0] if r else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': rel('apps', a['id'])}}})['data']

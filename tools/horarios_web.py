@@ -84,6 +84,8 @@ def construir(por_dia):
             del por_dia[k]
     if not por_dia:
         return None
+    if any(v[j][1] > v[j + 1][0] or v[j][1] <= v[j][0] for v in por_dia.values() for j in range(len(v) - 1)):
+        return None  # franjas que se pisan («18:00-01:00, 18:00-02:30»): la web se contradice
     franjas = {k: ','.join(f'{a}-{c}' for a, c in v) for k, v in por_dia.items()}
     if len(franjas) == 7 and set(franjas.values()) == {'09:00-17:00'}:
         return None  # horario por defecto de plugins de WordPress

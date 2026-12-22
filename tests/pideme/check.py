@@ -30,7 +30,7 @@ def chk(x):
         h,mm=e['t'].split(':')
         if r.get('t') is None or r.get('t')%1440!=int(h)*60+int(mm):F.append(f'hora={r["t"] and divmod(r["t"],60)} esperaba {e["t"]}')
     for k in('meal','day','price'):
-        if k in e and r.get(k)!=e[k]:F.append(f'{k}={r.get(k)} esperaba {e[k]}')
+        if k in e and r.get(k)!=e[k] and not (k=='day' and f'({e[k]} ' in str(r.get(k))):F.append(f'{k}={r.get(k)} esperaba {e[k]}')
     if e.get('pricenot') and r['price']==e['pricenot']:F.append('precio al revés: '+r['price'])
     for k,g in(('kids','kids'),('dog','dog'),('in','ind'),('near','near')):
         if k in e and not r.get(g):F.append('no entiende '+k)

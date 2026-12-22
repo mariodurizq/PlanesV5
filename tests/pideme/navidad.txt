@@ -1,0 +1,9 @@
+# Fiestas y fechas concretas (pensadas para el reloj de la prueba: 21 dic 2026)
+cenar en Nochevieja || w=food; m=LE; day=jueves
+cena de nochebuena en Chamberí || w=food; pl=Chamberí; day=jueves
+algo abierto el 25 de diciembre || w=food; day=viernes; meal=comida
+comer el 14 de enero en La Latina || w=food; pl=La Latina; day=jueves 14 de enero
+quiero ver las luces de navidad y luego cenar || w=paseo,food; m=P
+plan de nochevieja || w=food,cock; m=P; day=jueves
+plan para el 24 por la noche || w=food,cock; m=P; day=jueves; meal=cena
+día de reyes con niños || m=P; day=miércoles

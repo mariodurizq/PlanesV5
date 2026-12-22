@@ -2782,7 +2782,10 @@ const DATA = [{"n": "Ni-Fu Ni-Fa", "cm": "Coctelería", "cd": "Coctelería", "z"
 if(window.RENTA_NATIVO) DATA.forEach(d=>{ delete d.photo; });
 // Sitios que el usuario añadió desde el mapa (⭐ Guardar en mi lista); viven en este navegador
 const RENTA_MIS_SITIOS_KEY = 'renta-mis-sitios';
-function rentaCatTexto(s){ return String((s&&(s.cd||s.cm))||'Plan').replace(/\s*\(no gastron[oó]mic[oa]s?\)/i,'').replace(/^Ocio\/Espacios no gastronómicos$/,'Ocio').replace(/^Otros$/,'Plan'); }
+// El mapa abierto trae el tipo en inglés («coffee shop», «steak house»): aquí se enseña en español
+const RENTA_TIPO_ES = {'coffee shop':'Cafetería',cafe:'Cafetería',bar:'Bar',pub:'Pub',restaurant:'Restaurante','fast food':'Comida rápida','ice cream':'Heladería','frozen yogurt':'Yogur helado',nightclub:'Discoteca',biergarten:'Cervecería','food court':'Zona de restaurantes',museum:'Museo',park:'Parque',regional:'Española',local:'Española',spanish:'Española',traditional:'Tradicional',casera:'Casera',burger:'Hamburguesas',burguer:'Hamburguesas',pizza:'Pizza',italian:'Italiana','italian pizza':'Pizza italiana',pasta:'Pasta',chinese:'China',kebab:'Kebab',sandwich:'Bocadillos',chicken:'Pollo',mexican:'Mexicana',japanese:'Japonesa',japonesa:'Japonesa',asian:'Asiática',oriental:'Asiática',international:'Internacional',peruvian:'Peruana',churro:'Churrería',churros:'Churrería',sushi:'Sushi',american:'Americana',indian:'India',hindu:'India',mediterranean:'Mediterránea',empanada:'Empanadas',tapas:'Tapas',barbecue:'Barbacoa',breakfast:'Desayunos',argentinian:'Argentina',argentine:'Argentina','steak house':'Asador',steak:'Asador',grill:'Parrilla',meat:'Carnes',thai:'Tailandesa',seafood:'Marisco',fish:'Pescado',turkish:'Turca',korean:'Coreana',arab:'Árabe',donut:'Dónuts',greek:'Griega',lebanese:'Libanesa',galician:'Gallega','bubble tea':'Bubble tea',venezuelan:'Venezolana',venezolan:'Venezolana','hot dog':'Perritos calientes',organic:'Ecológica',crepe:'Crepes',asturian:'Asturiana',french:'Francesa',german:'Alemana',salad:'Ensaladas',brazilian:'Brasileña',colombian:'Colombiana',filipino:'Filipina',juice:'Zumos',portuguese:'Portuguesa',vietnamese:'Vietnamita',georgian:'Georgiana',cake:'Tartas',basque:'Vasca',fusion:'Fusión',cuban:'Cubana',senegalese:'Senegalesa','fine dining':'Alta cocina',persian:'Persa',diner:'Americana','middle eastern':'Oriente Medio','latin american':'Latinoamericana',caribbean:'Caribeña',ethiopian:'Etíope',ecuadorian:'Ecuatoriana',ecuatorian:'Ecuatoriana',ecuadorean:'Ecuatoriana',african:'Africana',tea:'Tetería',bagel:'Bagels',wings:'Alitas',rice:'Arroces',soup:'Sopas',noodle:'Fideos',russian:'Rusa',breton:'Bretona',israeli:'Israelí',irish:'Irlandesa',bakery:'Panadería',hondurean:'Hondureña',valencian:'Valenciana',hawaiian:'Hawaiana',andalucian:'Andaluza',belgian:'Belga',bangladeshi:'Bangladesí',hotpot:'Hot pot',other:'Restaurante',yes:'Restaurante',no:'Restaurante'};
+function rentaTipoEs(t){ t = String(t||''); if(!/^[a-z][a-z ;,-]*$/.test(t)) return t; const v = [...new Set(t.split(/\s*[;,]\s*/).filter(Boolean).slice(0,2).map(x=>RENTA_TIPO_ES[x]||x))].join(' · '); return v.charAt(0).toUpperCase()+v.slice(1); }
+function rentaCatTexto(s){ return rentaTipoEs(String((s&&(s.cd||s.cm))||'Plan')).replace(/\s*\(no gastron[oó]mic[oa]s?\)/i,'').replace(/^Ocio\/Espacios no gastronómicos$/,'Ocio').replace(/^Otros$/,'Plan'); }
 function rentaMisSitios(){ try{ return rentaLimpio(JSON.parse(localStorage.getItem(RENTA_MIS_SITIOS_KEY)||'[]')); }catch(e){ return []; } }
 DATA.forEach(d=>{ if(d.mr && !((d.v||0)>=4.95)){ d.vOrig=d.v; d.v=4.95; } });
 try{ rentaMisSitios().forEach(d=>{ if(d && d.n && !DATA.some(x=>x.n===d.n)) DATA.push(Object.assign({e:'Abierto', mine:true}, d)); }); }catch(e){}
@@ -5921,7 +5924,11 @@ function pdUpdateLegs(){
     if(!r) return;
     const kmTxt = r.km.toFixed(1).replace('.',',')+' km';
     const transit = `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=${a.join(',')}&destination=${b.join(',')}`;
-    el.innerHTML = mode==='car'
+    // Si pidió ir en metro, bus o transporte, eso va delante del coche
+    const tp = /\b(metro|autobus|bus|transporte|cercanias)\b/.exec(typeof pdLast!=='undefined' && pdLast && pdLast.text || '');
+    el.innerHTML = mode==='car' && tp
+      ? `<a href="${transit}" target="_blank" rel="noopener">🚇 Ver ruta en ${tp[1]==='metro'?'metro':'transporte público'} ↗</a> · ${kmTxt} · 🚗 ${r.typical} min en coche`
+      : mode==='car'
       ? `🚗 ${r.typical} min en coche normalmente · ${kmTxt} · <a href="${transit}" target="_blank" rel="noopener">🚇 en transporte</a>`
       : `🚶 ${Math.max(1,r.typical)} min andando · ${kmTxt}`;
     el.title = mode==='car' ? 'Ruta en coche por OpenStreetMap; incluye un margen por tráfico y aparcamiento' : 'Ruta andando por calles (OpenStreetMap)';
@@ -9639,7 +9646,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v110';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v111';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();
@@ -10299,6 +10306,13 @@ header.top .header-tools:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):n
 #pideResults .venue+.venue:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){margin-top:10px!important}
 #pideResults .pd-num:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){color:#fff!important}
 @media(max-width:620px){.radar-popup-photo:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){height:84px!important;min-height:0!important}}
+/* En la app, la franja de la hora y la batería lleva fondo: el contenido no se cruza con ella */
+html.es-app body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:900;pointer-events:none}
+/* «Cómo llegar» entero también en móviles estrechos */
+#pideResults .mapbtns.pd-main:has(>:nth-child(3)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){grid-template-columns:minmax(0,1.3fr) minmax(0,1.05fr) minmax(0,.8fr)!important;grid-auto-columns:auto!important;gap:7px!important}
+#pideResults .mapbtns.pd-main>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i){font-size:13px!important;letter-spacing:-.01em;white-space:nowrap}
+#pideResults .plan-walk a:not(#_a):not(#_b):not(#_c){color:var(--ink)!important;font-weight:600}
+@media(max-width:370px){#pideResults .mapbtns.pd-main>*:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i):not(#_j){font-size:12px!important}}
 </style>
 </body>
 </html>

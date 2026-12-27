@@ -9069,7 +9069,7 @@ html.es-app .solo-web{display:none!important}
     setTimeout(()=>{
       if(document.getElementById('rentaWelcome')) return;
       const d=document.createElement('div'); d.id='rentaInstall'; d.setAttribute('role','dialog');
-      d.innerHTML='<b>📲 Ya hay app para iPhone</b>Gratis, sin registro y sin anuncios.<br><a class="ri-app" href="https://apps.apple.com/es/app/id6848859969">Descargar en el App Store</a><button class="ri-x" aria-label="Cerrar">×</button>';
+      d.innerHTML='<b>📲 Ya hay app para iPhone</b>Gratis, sin registro y sin anuncios.<br><a class="ri-app" href="https://apps.apple.com/es/app/id6848859969">Descargar en la App Store</a><button class="ri-x" aria-label="Cerrar">×</button>';
       d.querySelector('.ri-x').onclick=()=>{d.remove();try{localStorage.setItem('renta-app-hint','1');}catch(e){}};
       document.body.appendChild(d);
       setTimeout(()=>{ if(d.isConnected){ d.remove(); try{localStorage.setItem('renta-app-hint','1');}catch(e){} } },20000);
@@ -9721,7 +9721,7 @@ html #rentaWelcome [data-q]:not(#_s):not(#_t):not(#_u){justify-content:space-bet
 (function(){
   if(!('serviceWorker' in navigator) || window.RENTA_NATIVO) return;
   // Al volver a la app (iPhone la deja abierta en segundo plano): si hay versión nueva publicada, se recarga sola
-  const RENTA_VERSION='renta-shell-v115';window.RENTA_VERSION=RENTA_VERSION;
+  const RENTA_VERSION='renta-shell-v116';window.RENTA_VERSION=RENTA_VERSION;
   let ultima=0;
   const comprobar=async()=>{
     if(Date.now()-ultima<60000) return; ultima=Date.now();

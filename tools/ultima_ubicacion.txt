@@ -1,13 +1,14 @@
-Ubicación del 2026-11-04
-530 de 622 sitios con coordenadas reales (286 por mapa abierto, 24 por búsqueda individual).
+Ubicación del 2027-01-01
+587 de 728 sitios con coordenadas reales (304 por mapa abierto, 26 por búsqueda individual).
 3 marcados como posible cierre en el mapa.
-0 eliminados por estar cerrados definitivamente según Google.
-170 con foto de su web oficial.
+5 que ya no aparecen en el mapa abierto (posible cierre): Keli | Restaurante Barrio Salamanca, Mamazzita Madrid Bar | Best Mexican Bar, Restaurante PAROLE - Pizzería Italiana, Bowling Chamartín - bolera en madrid, GYMAGE Lounge Resort
+0 marcados como cerrados definitivamente según Google (se conservan en tu lista).
+153 con foto de su web oficial.
 
-Eliminados:
+Marcados como cerrados:
 
 Sin ubicar:
-- El Canalla - Irish Pub & Sports Bar
+- El Canalla - Irish Pub & Sports Bar (Villaviciosa de Odón)
 - Kokó Classic (Moncloa-Aravaca)
 - SAM'S (Chamartín)
 - La Máquina Caleido (Fuencarral-El Pardo)
@@ -20,28 +21,20 @@ Sin ubicar:
 - Zen asian supper club (ZEN Velázquez) (Salamanca)
 - Kilda Food (Chamberí)
 - On Sushi San Sebastián De Los Reyes (San Sebastián de los Reyes)
-- ALICE_LOUNGE_ (Tetuán)
 - LA PÉCORA Gastrobar & Terraza (Arroyomolinos)
 - Ostinato
 - MY Hookah Da Club (Chamartín)
-- HUNDRED (Moncloa-Aravaca)
 - Zozou Club
-- Taberna Murciana
-- Restaurante Wanderlust CC Plaza Río 2
 - Burro Canaglia Bar&Resto - Manuel Becerra (Salamanca)
 - Peppe Fusco The Italian (Chamberí)
-- Secreto Lounge (Tetuán)
 - Tiki Taco Princesa
 - Occhiali Restaurante (Ottica) (Chamartín)
 - El Japo Carranza (Chamberí)
 - Q78 (Salamanca)
-- Baku Nights
 - Restaurante Wanderlust C.C X MADRID (Getafe)
 - Serendipia La Caza Endulzada (Centro)
 - SLVJ VELÁZQUEZ (Salamanca)
-- Saona (Salamanca-Madrid)
 - Horizon Madrld (Tetuán)
-- Bar Malos
 - Osadía Restaurante & Sky Bar (Centro)
 - LIMBO | Tribunal (Centro)
 - Yasemin&Tuncel Café (Chamberí)
@@ -51,7 +44,6 @@ Sin ubicar:
 - Babels (Centro)
 - Naguara hookah (Centro)
 - Colina del Mirador Estelar (Villa de Vallecas)
-- Glück Cervecería - Madrid
 - LA CHORIPANERIA (Centro)
 - Lovo Bar Madrid (Centro)
 - redbar Madrid | Plaza España (Centro)
@@ -67,6 +59,7 @@ Sin ubicar:
 - Hemingway Cocktail Bar
 - El Rayo Verde
 - Panoramic Bar
+- Alboroto Experience
 - Restaurantes - El Jardín de La Máquina (Moncloa-Aravaca)
 - PANDORA Cocktail and Shisha - SUNSET Chill Out Terraza Fuenlabrada (Fuenlabrada)
 - Wings 4 You
@@ -78,24 +71,81 @@ Sin ubicar:
 - Figaro Pizza Bar (Centro)
 - El Edén Hawaiano (El Edén) (Rivas-Vaciamadrid)
 - Terraza de Sabatini (Moncloa-Aravaca)
+- Dingo Restaurante
 - Paperboy
 - KOKÓ URBAN
+- Botánica Lounge Concept
 - Bacoa Burger
 - Euphoria Hookah Lounge (Puente de Vallecas)
 - Mela Hookah
 - Bavylon shisha&cocktails
 - KIMBALA LOUNGE CLUB
 - Massart Pizza - Goya (Salamanca)
+- Valhalla las rozas (Las Rozas)
 - Teteria Darkom (Centro)
 - Tetería Ben Barek, Shisha,hooka, narguile (Centro)
 - Haroko Lounge (Pozuelo de Alarcón)
 - White Moon Shisha club
 - Shisha's Lounge
 - Anubis Cócteleria Plaza Mayor
-- Teje y Maneje
 - Café del Soul
 - BLESS Hotel Madrid (Salamanca)
 - Kambarah Alcocer
-- GYMAGE Lounge Resort
 - Dime K Sí (Chamberí)
 - Cocteleria Anubis (Chamberí)
+- Quadrato Pizzeria
+- Tetehookah 火咖 (Usera)
+- Rhudo (Salamanca)
+- Chun-Li Dumplings - Ópera (Centro)
+- Yeite (Centro)
+- SyMental Rojas Madrid (Chamberí)
+- Saoko Club Lounge (Las Rozas de Madrid)
+- La Carlota Restaurante (Centro)
+- BDP Burger Getafe (Getafe)
+- Pastrami Rolls (Salamanca)
+- MAMBA LUXE (Puente de Vallecas)
+- Ocean Shisha Lounge (Puente de Vallecas)
+- My Lounge (Tetuán)
+- Iztac (Chamartín)
+- Can chan chán (Salamanca)
+- Hijos de Tomás (Centro)
+- Burghetto (Chamberí)
+- Makitake Goya (Salamanca)
+- Chihuahua Tacos y Tragos La Moraleja (Alcobendas)
+- Lobo Club (Las Rozas de Madrid)
+- MR HOOKAH LOUNGE (Vicálvaro)
+- Napoli Gang - Ópera (Centro)
+- BiBi Burger (Chamartín)
+- PlayBack Madrid (Centro)
+- Luxury Monkey (Las Rozas de Madrid)
+- The Dacri's Hookah (Getafe)
+- Sushitokyo (Centro)
+- Rua Street Burger (Centro)
+- Jersey Amarillo (Fuencarral-El Pardo)
+- La Cocina Bar (Chamartín)
+- LOYALTY - RESTAURANT & CLUB (Chamartín)
+- La Pica Lounge Bar (Ciudad Lineal)
+- Restaurante El Gallo Campo de las Naciones (Hortaleza)
+- That's Amore (Centro)
+- Monkey Lounge Pub (Centro)
+- E-teon Lounge
+- Kamado Asian Food (Centro)
+- The Eight Burger (Centro)
+- Knowmad Madrid - Príncipe de Vergara (Salamanca)
+- WELKHOMEclub (Chamberí)
+- Nitty Gritty (Chamartín)
+- ILUSHION HOOKAH
+- Zento Gastro-Birreria (Alcorcón)
+- Maddock Madrid (Chamberí)
+- Rude Burger (Salamanca)
+- KENZO RESTAURANTE CLUB&LOUNGE (Arroyomolinos)
+- FAMOUS SHISHAS 2 (Retiro)
+- Sotto Club - Discoteca y sala de eventos en Bernabéu (Chamartín)
+- Taxi a Manhattan (Tetuán)
+- Black Diamond (San Blas-Canillejas)
+- Vacaciones Cocktail Bar (Centro)
+- My Way Madrid Sky Bar (Centro)
+- Ático 11 (Centro)
+- Gustami italia (Centro)
+- MY Hookah Room - Shisha / Cachimba Madrid (Retiro)
+- Etnico Madrid (Centro)
